@@ -50,14 +50,37 @@ parse_args(Tokens, Acc) ->
 parse_expr([{Type, _, _} = Token | T])
     when Type =:= var; Type =:= atom; Type =:= integer; Type =:= float ->
     {Token, T};
+parse_expr([{'{', Line} | T]) ->
+    {Items, Rest} = parse_sequence('}', T),
+    {{tuple, Line, Items}, Rest};
+parse_expr([{'[', Line} | T]) ->
+    {Items, Rest} = parse_sequence(']', T),
+    {make_list(Line, Items), Rest};
 parse_expr([Token | _]) ->
     error({parse_error, line(Token), expected_expression}).
+
+parse_sequence(Close, Tokens) ->
+    case skip_newlines(Tokens) of
+        [{Close, _} | T] -> {[], T};
+        Rest             -> parse_sequence(Close, Rest, [])
+    end.
+
+parse_sequence(Close, Tokens, Acc) ->
+    {Item, Rest} = parse_expr(skip_newlines(Tokens)),
+    case skip_newlines(Rest) of
+        [{',', _} | T]   -> parse_sequence(Close, T, [Item | Acc]);
+        [{Close, _} | T] -> {lists:reverse([Item | Acc]), T};
+        [Token | _]      -> error({parse_error, element(2, Token), {expected, ',', 'or', Close}})
+    end.
+
+make_list(Line, Items) ->
+    lists:foldr(fun(Item, Tail) -> {cons, Line, Item, Tail} end,
+                {nil, Line}, Items).
 
 expect(Type, [{Type, _Line} | T]) ->
     T;
 expect(Type, [Token | _]) ->
     error({parse_error, line(Token), {expected, Type, got, element(1, Token)}}).
-
 
 parse_function([{atom, Line, FunctionName}, {'(', _} | T]) ->
     {Args, Rest1} = parse_args(T),
