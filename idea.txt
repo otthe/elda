@@ -1,0 +1,4 @@
+- no punctutations
+- no if
+- pub functions instead of export
+- maybe module name is the file name automatically?

@@ -1,0 +1,4 @@
+module mod_sub
+
+pub main() ->
+  ää123.

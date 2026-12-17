@@ -1,0 +1,10 @@
+Forms = [
+  {attribute, 1, module, hello},
+  {attribute, 1, export, [{add, 2}]},
+  {function, 1, add, 2,
+    [{clause, 1, [{var,1,'A'}, {var,1,'B'}], [],
+      [{op, 1, '+', {var,1,'A'}, {var,1,'B'}}]}]}
+].
+{ok, Mod, Bin} = compile:forms(Forms).
+code:load_binary(Mod, "hello.earl", Bin).
+hello:add(2, 3).   % 5
