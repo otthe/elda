@@ -1,11 +1,9 @@
-Erlang that is easy to read:
-```
-module user
+elda
+=====
 
-pub register(Name, Age, Email)
-    when is_binary(Name)
-    and is_integer(Age)
-    and Age >= 18
-    and is_binary(Email) ->
-        save(Name, Age, Email).
-```
+An OTP library
+
+Build
+-----
+
+    $ rebar3 compile
