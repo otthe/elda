@@ -2,3 +2,16 @@
 - no if
 - pub functions instead of export
 - maybe module name is the file name automatically?
+
+- // and /**/ for comments
+- no records at all?
+
+
+maybe just:
+
+case Var
+  something -> ...
+  somethingelse -> ...
+end
+
+and no "of"...

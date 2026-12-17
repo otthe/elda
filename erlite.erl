@@ -1,13 +1,13 @@
 -module(erlite).
 -compile(export_all).
 
--define(IS_LOWER(C), (C >= $a andalso C =< $z)).
--define(IS_UPPER(C), (C >= $A andalso C =< $Z)).
--define(IS_DIGIT(C), (C >= $0 andalso C =< $9)).
+% -define(IS_LOWER(C), (C >= $a andalso C =< $z)).
+% -define(IS_UPPER(C), (C >= $A andalso C =< $Z)).
+% -define(IS_DIGIT(C), (C >= $0 andalso C =< $9)).
 
-is_alpha(C) when C >= $a, C =< $z -> true;
-is_alpha(C) when C >= $A, C =< $Z -> true;
-is_alpha(_) -> false.
+% is_alpha(C) when C >= $a, C =< $z -> true;
+% is_alpha(C) when C >= $A, C =< $Z -> true;
+% is_alpha(_) -> false.
 
 % Remember to quote words that are also Erlang keywords, such as 'case', 'end' and 'fun', 
 % because tokenizer is itself written in Erlang.
@@ -15,8 +15,6 @@ is_keyword("module") -> true;
 is_keyword("pub") -> true;
 is_keyword(_) -> false.
 
-readfile(FileName) ->
-    {ok, Bin} = file:read_file(FileName).
 
 print(Val) ->
     io:format("~p~n", [Val]).
@@ -26,17 +24,6 @@ is_whitespace(_) -> false.
 
 is_newline($\n) -> true;
 is_newline(_) -> false.
-
-% consume_atom([], Pos, Token) ->
-%     {lists:reverse(Token), Pos};
-% consume_atom([C | T], Pos, Token) ->
-%     case is_keyword(Token) of
-%         true -> 
-%             print("keyword"),
-%             print(Token),
-%             {lists:reverse(Token), Pos};
-%         _ -> consume_atom(T, Pos+1, [C | Token])
-%     end.
 
 consume_identifier(Input) ->
     consume_identifier(Input, []).
@@ -51,25 +38,56 @@ consume_identifier([Char | Rest], Acc)
 consume_identifier(Rest, Acc) ->
     {lists:reverse(Acc), Rest}.
 
+consume_number(Input) ->
+    consume_number(Input, []).
+consume_number([C | T], Acc) when C >= $0, C =< $9 ->
+    consume_number(T, [C | Acc]);
+consume_number(Rest, Acc) ->
+    {lists:reverse(Acc), Rest}.
+
+
 tokenize([C | T]) when C =:= $\s ->
     {empty, T};
-tokenize([C | T]) when C >= $0, C =< $9 ->
-    {empty, T};
+tokenize([C | T]) when C =:= $\n ->
+    {newline, T};
+tokenize([C | T]=Chars) when C >= $0, C =< $9 ->
+    consume_number(Chars);
+tokenize([C | T]=Chars) when C >= $A, C =< $Z ->
+    {Token, Rest} = consume_identifier(Chars),
+    {{variable, Token}, Rest};
 tokenize([C | T]=Chars) when C >= $a, C =< $z ->
-    consume_identifier(Chars);
+    {Name, Rest} = consume_identifier(Chars),
+    Token = case is_keyword(Name) of
+        true -> {Name};
+        false -> {atom, Name}    
+    end,
+    {Token, Rest};
+% tokenize([C | T]) when C =:= $( orelse C =:= $) ->
+tokenize([$( | T]) -> {{'('}, T};
+tokenize([$) | T]) -> {{')'}, T};
+tokenize([${ | T]) -> {{'{'}, T};
+tokenize([$} | T]) -> {{'}'}, T};
+tokenize([$, | T]) -> {{','}, T};
+tokenize([$. | T]) -> {{'.'}, T};
+tokenize([$" | T]) -> {{'"'}, T};
+tokenize([$-, $> | T]) ->
+    {{"->"}, T}; 
 tokenize([_ | T]) ->
+    %erlang:error(syntax_error).
     {empty, T}.
 
 scan(List) ->
-    scan(List, []).
-scan([], Tokens) ->
+    scan(List, [], 1).
+scan([], Tokens, _Line) ->
     lists:reverse(Tokens);
-scan([Char | T], Tokens) ->
+scan([Char | T], Tokens, Line) ->
     {Token, NewTail} = tokenize([Char | T]),
-    print(Tokens),
     case Token of
-        empty -> scan(NewTail, Tokens);
-        _ -> scan(NewTail, [Token | Tokens])
+        empty           -> scan(NewTail, Tokens, Line);
+        newline         -> scan(NewTail, Tokens, Line+1);
+        {Type, Value}   -> scan(NewTail, [{Type, Line, Value} | Tokens], Line);
+        Type            -> scan(NewTail, [{Type, Line} | Tokens], Line)
+        % _ -> scan(NewTail, [Token | Tokens], Line)
     end.
 
 %lexer!
@@ -77,5 +95,5 @@ lex(List) ->
     Tokens = scan(List).
 
 test() ->
-    {ok, Bin} = readfile("tests/mod_sub.erlt"),
+    {ok, Bin} = file:read_file("tests/mod_sub.erlt"),
     lex(unicode:characters_to_list(Bin)).
