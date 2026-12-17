@@ -1,5 +1,5 @@
--module(erlite).
--compile(export_all).
+-module(elda_lexer).
+-export([scan/1]).
 
 % -define(IS_LOWER(C), (C >= $a andalso C =< $z)).
 % -define(IS_UPPER(C), (C >= $A andalso C =< $Z)).
@@ -15,15 +15,14 @@ is_keyword("module") -> true;
 is_keyword("pub") -> true;
 is_keyword(_) -> false.
 
+% print(Val) ->
+%     io:format("~p~n", [Val]).
 
-print(Val) ->
-    io:format("~p~n", [Val]).
+% is_whitespace($\s) -> true;
+% is_whitespace(_) -> false.
 
-is_whitespace($\s) -> true;
-is_whitespace(_) -> false.
-
-is_newline($\n) -> true;
-is_newline(_) -> false.
+% is_newline($\n) -> true;
+% is_newline(_) -> false.
 
 consume_identifier(Input) ->
     consume_identifier(Input, []).
@@ -126,11 +125,3 @@ scan([Char | T], Tokens, Line) ->
         Type            -> scan(NewTail, [{Type, Line} | Tokens], Line)
         % _ -> scan(NewTail, [Token | Tokens], Line)
     end.
-
-%lexer!
-lex(List) ->
-    Tokens = scan(List).
-
-test() ->
-    {ok, Bin} = file:read_file("tests/mod_sub.erlt"),
-    print(lex(unicode:characters_to_list(Bin))).
