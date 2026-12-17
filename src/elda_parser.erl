@@ -7,6 +7,9 @@
 %%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+line(Token) ->
+    element(2, Token).
+
 skip_newlines([{newline, _} | T]) -> skip_newlines(T);
 skip_newlines(Tokens)             -> Tokens.
 
@@ -41,20 +44,29 @@ parse_args(Tokens, Acc) ->
     case skip_newlines(Rest) of
         [{',', _} | T] -> parse_args(T, [Arg | Acc]);
         [{')', _} | T] -> {lists:reverse([Arg | Acc]), T};
-        [Token | _]    -> error({parse_error, element(2, Token), expected_comma_or_paren})
+        [Token | _]    -> error({parse_error, line(Token), expected_comma_or_paren})
     end.
 
 parse_expr([{Type, _, _} = Token | T])
     when Type =:= var; Type =:= atom; Type =:= integer; Type =:= float ->
     {Token, T};
 parse_expr([Token | _]) ->
-    error({parse_error, element(2, Token), expected_expression}).
+    error({parse_error, line(Token), expected_expression}).
+
+expect(Type, [{Type, _Line} | T]) ->
+    T;
+expect(Type, [Token | _]) ->
+    error({parse_error, line(Token), {expected, Type, got, element(1, Token)}}).
+
 
 parse_function([{atom, Line, FunctionName}, {'(', _} | T]) ->
-    Args = parse_args(T),
+    {Args, Rest1} = parse_args(T),
+    Rest2 = expect('->', Rest1),
     io:format("Args: ~p~n", [Args]),
-
-    {something, T};
+    {Body, Rest3} = parse_expr(skip_newlines(Rest2)),
+    Rest4 = expect('.', Rest3),
+    Clause = {clause, Line, Args, [], [Body]},
+    {{function, Line, FunctionName, length(Args), [Clause]}, Rest4};
 parse_function([H | T]) ->
     {something, T}.
 
