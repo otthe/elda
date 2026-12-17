@@ -1,7 +1,7 @@
 -module(mod_sub).
 -export([main/1]).
 
-main(HelloVar) ->
+main(HelloVar, _Useless) ->
   {"öä¨", ok, aa123, 3424234.3434, "helloää", [1, asd, "xyz"], HelloVar}.
 
 %% one line comment!

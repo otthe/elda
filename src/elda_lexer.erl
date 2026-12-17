@@ -82,6 +82,11 @@ tokenize([C | T]=Chars) when C >= $0, C =< $9 ->
 tokenize([C | T]=Chars) when C >= $A, C =< $Z ->
     {Token, Rest} = consume_identifier(Chars),
     {{var, list_to_atom(Token)}, Rest};
+%% _ ditched vars 
+%% todo: maybe this doesnt need separate clause
+tokenize([$_ | T]=Chars) ->
+    {Token, Rest} = consume_identifier(Chars),
+    {{var, list_to_atom(Token)}, Rest};
 tokenize([C | T]=Chars) when C >= $a, C =< $z ->
     {Name, Rest} = consume_identifier(Chars),
     Token = case is_keyword(Name) of
