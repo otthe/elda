@@ -8,12 +8,25 @@ simplified, opionated and pretty erlang dialect!
 - // and /**/ for comments
 - no records at all?
 
-
+---------------------------------
 maybe just:
 
 case Var
   something -> ...
   somethingelse -> ...
 end
-
 and no "of"...
+----------------------------------
+
+andalso --> and
+orelse --> or
+
+
+----------------------------------
+=== -- exact equality
+1 === 1.0 --> false
+
+== -- equality
+1 == 1.0 --> true 
+
+----------------------------------
