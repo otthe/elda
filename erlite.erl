@@ -39,11 +39,19 @@ consume_identifier(Rest, Acc) ->
     {lists:reverse(Acc), Rest}.
 
 consume_number(Input) ->
-    consume_number(Input, []).
-consume_number([C | T], Acc) when C >= $0, C =< $9 ->
-    consume_number(T, [C | Acc]);
-consume_number(Rest, Acc) ->
-    {lists:reverse(Acc), Rest}.
+    consume_integer(Input, []).
+
+consume_integer([C | T], Acc) when C >= $0, C =< $9 ->
+    consume_integer(T, [C | Acc]);
+consume_integer([$., X | T], Acc) when X >= $0, X =< $9 ->
+    consume_fraction(T, [X, $. | Acc]);
+consume_integer(Rest, Acc) ->
+    {{integer, list_to_integer(lists:reverse(Acc))}, Rest}.
+
+consume_fraction([C | T], Acc) when C >= $0, C =< $9 ->
+    consume_fraction(T, [C | Acc]);
+consume_fraction(Rest, Acc) ->
+    {{float, list_to_float(lists:reverse(Acc))}, Rest}.
 
 consume_string(Input) ->
     consume_string(Input, []).
