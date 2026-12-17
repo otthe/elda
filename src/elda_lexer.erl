@@ -113,7 +113,7 @@ tokenize([C | _] = Rest) -> {{error, {unexpected_char, C}}, Rest}.
 scan(List) ->
     scan(List, [], 1).
 scan([], Tokens, Line) ->
-    lists:reverse([{eof, Line} | Tokens]);
+    {ok, lists:reverse([{eof, Line} | Tokens])};
 scan([Char | T], Tokens, Line) ->
     {Token, NewTail} = tokenize([Char | T]),
     case Token of
