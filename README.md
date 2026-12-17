@@ -6,14 +6,17 @@ Erlang:
 -module(user).
 -export([register/3]).
 
+%% Multiline
+%% comment
+
 %% User registration
-register(Name, Age, Email) 
-              when is_binary(Name)
-              andalso is_integer(Age)
-              andalso Age >= 18
-              andalso is_binary(Email) ->
-        io:format("Saving...", []),
-        save(Name, Age, Email).
+register(Name, Age, Email)
+  when is_binary(Name) andalso
+       is_integer(Age) andalso
+       Age >= 18 andalso
+       is_binary(Email) ->
+    io:format(<<"Saving...">>, []),
+    save(Name, Age, Email).
 ```
 
 Elda:
