@@ -45,6 +45,17 @@ consume_number([C | T], Acc) when C >= $0, C =< $9 ->
 consume_number(Rest, Acc) ->
     {lists:reverse(Acc), Rest}.
 
+consume_string(Input) ->
+    consume_string(Input, []).
+
+consume_string([$" | T], Acc) ->
+    {{string, lists:reverse(Acc)}, T};
+consume_string([$\n | _] = Rest, _Acc) ->
+    {{error, unterminated_string}, Rest};
+consume_string([], _Acc) ->
+    {{error, unterminated_string}, []};
+consume_string([C | T], Acc) ->
+    consume_string(T, [C | Acc]).
 
 tokenize([C | T]) when C =:= $\s ->
     {empty, T};
@@ -54,7 +65,7 @@ tokenize([C | T]=Chars) when C >= $0, C =< $9 ->
     consume_number(Chars);
 tokenize([C | T]=Chars) when C >= $A, C =< $Z ->
     {Token, Rest} = consume_identifier(Chars),
-    {{variable, Token}, Rest};
+    {{var, Token}, Rest};
 tokenize([C | T]=Chars) when C >= $a, C =< $z ->
     {Name, Rest} = consume_identifier(Chars),
     Token = case is_keyword(Name) of
@@ -62,17 +73,21 @@ tokenize([C | T]=Chars) when C >= $a, C =< $z ->
         false -> {atom, Name}    
     end,
     {Token, Rest};
+tokenize([$" | T]) ->
+    consume_string(T);
 % tokenize([C | T]) when C =:= $( orelse C =:= $) ->
 tokenize([$( | T]) -> {{'('}, T};
 tokenize([$) | T]) -> {{')'}, T};
 tokenize([${ | T]) -> {{'{'}, T};
 tokenize([$} | T]) -> {{'}'}, T};
+tokenize([$[ | T]) -> {{'['}, T};
+tokenize([$] | T]) -> {{']'}, T};
 tokenize([$, | T]) -> {{','}, T};
 tokenize([$. | T]) -> {{'.'}, T};
-tokenize([$" | T]) -> {{'"'}, T};
 tokenize([$-, $> | T]) ->
     {{"->"}, T}; 
 tokenize([_ | T]) ->
+    % {error, no_matching_clause}.
     %erlang:error(syntax_error).
     {empty, T}.
 
@@ -85,6 +100,7 @@ scan([Char | T], Tokens, Line) ->
     case Token of
         empty           -> scan(NewTail, Tokens, Line);
         newline         -> scan(NewTail, Tokens, Line+1);
+        {error, Reason} -> {error, {Line, Reason}};
         {Type, Value}   -> scan(NewTail, [{Type, Line, Value} | Tokens], Line);
         Type            -> scan(NewTail, [{Type, Line} | Tokens], Line)
         % _ -> scan(NewTail, [Token | Tokens], Line)

@@ -1,3 +1,5 @@
+simplified, opionated, pretty erlang
+
 - no punctutations
 - no if
 - pub functions instead of export
