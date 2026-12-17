@@ -37,6 +37,17 @@ pub register(Name, Age, Email)
         io:format("Saving...", [])
         save(Name, Age, Email).
 
+check(Val) ->
+    case Val
+        0 -> zero
+        1 -> one
+        _ -> something
+    end.
+
+n2a(0) -> zero
+n2a(1) -> one
+n2a(_) -> something.
+
 ```
 
 
