@@ -82,44 +82,44 @@ tokenize([C | T]=Chars) when C >= $0, C =< $9 ->
     consume_number(Chars);
 tokenize([C | T]=Chars) when C >= $A, C =< $Z ->
     {Token, Rest} = consume_identifier(Chars),
-    {{var, Token}, Rest};
+    {{var, list_to_atom(Token)}, Rest};
 tokenize([C | T]=Chars) when C >= $a, C =< $z ->
     {Name, Rest} = consume_identifier(Chars),
     Token = case is_keyword(Name) of
-        true -> {Name};
-        false -> {atom, Name}    
+        true -> list_to_atom(Name);
+        false -> {atom, list_to_atom(Name)}    
     end,
     {Token, Rest};
 tokenize([$" | T]) ->
     consume_string(T);
 % tokenize([C | T]) when C =:= $( orelse C =:= $) ->
-tokenize([$( | T]) -> {{'('}, T};
-tokenize([$) | T]) -> {{')'}, T};
-tokenize([${ | T]) -> {{'{'}, T};
-tokenize([$} | T]) -> {{'}'}, T};
-tokenize([$[ | T]) -> {{'['}, T};
-tokenize([$] | T]) -> {{']'}, T};
-tokenize([$, | T]) -> {{','}, T};
-tokenize([$. | T]) -> {{'.'}, T};
+tokenize([$( | T]) -> {'(', T};
+tokenize([$) | T]) -> {')', T};
+tokenize([${ | T]) -> {'{', T};
+tokenize([$} | T]) -> {'}', T};
+tokenize([$[ | T]) -> {'[', T};
+tokenize([$] | T]) -> {']', T};
+tokenize([$, | T]) -> {',', T};
+tokenize([$. | T]) -> {'.', T};
 tokenize([$/, $/ | T]) -> 
     consume_line_comment(T);
 tokenize([$/, $* | T]) ->
     consume_block_comment(T, 0); 
 tokenize([$-, $> | T]) ->
-    {{"->"}, T}; 
+    {'->', T}; 
 tokenize([C | _] = Rest) -> {{error, {unexpected_char, C}}, Rest}.
     %erlang:error(syntax_error).
     %{empty, T}.
 
 scan(List) ->
     scan(List, [], 1).
-scan([], Tokens, _Line) ->
-    lists:reverse(Tokens);
+scan([], Tokens, Line) ->
+    lists:reverse([{eof, Line} | Tokens]);
 scan([Char | T], Tokens, Line) ->
     {Token, NewTail} = tokenize([Char | T]),
     case Token of
         empty           -> scan(NewTail, Tokens, Line);
-        newline         -> scan(NewTail, Tokens, Line+1);
+        newline         -> scan(NewTail, [{newline, Line} | Tokens], Line+1);
         {skip, N}       -> scan(NewTail, Tokens, Line + N);
         {error, Reason} -> {error, {Line, Reason}};
         {Type, Value}   -> scan(NewTail, [{Type, Line, Value} | Tokens], Line);
@@ -133,4 +133,4 @@ lex(List) ->
 
 test() ->
     {ok, Bin} = file:read_file("tests/mod_sub.erlt"),
-    lex(unicode:characters_to_list(Bin)).
+    print(lex(unicode:characters_to_list(Bin))).
