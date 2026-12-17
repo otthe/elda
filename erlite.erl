@@ -65,9 +65,12 @@ scan(List) ->
 scan([], Tokens) ->
     lists:reverse(Tokens);
 scan([Char | T], Tokens) ->
-    {NewTokens, NewTail} = tokenize([Char | T]),
-    print(NewTokens),
-    scan(NewTail, NewTokens).
+    {Token, NewTail} = tokenize([Char | T]),
+    print(Tokens),
+    case Token of
+        empty -> scan(NewTail, Tokens);
+        _ -> scan(NewTail, [Token | Tokens])
+    end.
 
 %lexer!
 lex(List) ->
