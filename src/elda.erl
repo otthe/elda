@@ -1,13 +1,19 @@
 -module(elda).
--export([scan_file/1]).
+-export([scan_file/1, ab_form/1]).
 
 %%  r3:compile().
 %%  elda:scan_file("test/mod_sub.elda").
+
+ab_form(FileName) ->
+    {ok, Forms} = epp:parse_file(FileName, []),
+    io:format("~p~n", [Forms]).
 
 scan_file(Path) ->
     case file:read_file(Path) of
         {ok, Bin} ->
             {ok, Tokens} = elda_lexer:scan(unicode:characters_to_list(Bin)),
+            io:format("~p~n", [Tokens]),
+            io:format("~p~n", [ab_form("test/mod_sub.erl")]),
             elda_parser:parse(Tokens);
         {error, Reason} ->
             {error, {Path, file:format_error(Reason)}}
