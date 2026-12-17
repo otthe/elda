@@ -65,6 +65,15 @@ consume_string([], _Acc) ->
 consume_string([C | T], Acc) ->
     consume_string(T, [C | Acc]).
 
+consume_line_comment([$\n | _] = Rest) -> {empty, Rest};
+consume_line_comment([])               -> {empty, []};
+consume_line_comment([_ | T])          -> consume_line_comment(T).
+
+consume_block_comment([$*, $/ | T], N) -> {{skip, N}, T};
+consume_block_comment([$\n | T], N)    -> consume_block_comment(T, N + 1);
+consume_block_comment([], _N)          -> {{error, unterminated_comment}, []};
+consume_block_comment([_ | T], N)      -> consume_block_comment(T, N).
+
 tokenize([C | T]) when C =:= $\s ->
     {empty, T};
 tokenize([C | T]) when C =:= $\n ->
@@ -92,12 +101,15 @@ tokenize([$[ | T]) -> {{'['}, T};
 tokenize([$] | T]) -> {{']'}, T};
 tokenize([$, | T]) -> {{','}, T};
 tokenize([$. | T]) -> {{'.'}, T};
+tokenize([$/, $/ | T]) -> 
+    consume_line_comment(T);
+tokenize([$/, $* | T]) ->
+    consume_block_comment(T, 0); 
 tokenize([$-, $> | T]) ->
     {{"->"}, T}; 
-tokenize([_ | T]) ->
-    % {error, no_matching_clause}.
+tokenize([C | _] = Rest) -> {{error, {unexpected_char, C}}, Rest}.
     %erlang:error(syntax_error).
-    {empty, T}.
+    %{empty, T}.
 
 scan(List) ->
     scan(List, [], 1).
@@ -108,6 +120,7 @@ scan([Char | T], Tokens, Line) ->
     case Token of
         empty           -> scan(NewTail, Tokens, Line);
         newline         -> scan(NewTail, Tokens, Line+1);
+        {skip, N}       -> scan(NewTail, Tokens, Line + N);
         {error, Reason} -> {error, {Line, Reason}};
         {Type, Value}   -> scan(NewTail, [{Type, Line, Value} | Tokens], Line);
         Type            -> scan(NewTail, [{Type, Line} | Tokens], Line)

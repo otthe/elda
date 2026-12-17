@@ -1,4 +1,15 @@
 module mod_sub
 
+// one line comment!
+
+/*
+  multiline comment with multiple lines in it
+  how cool
+  is this
+  ?
+*/
+
+/*hello*/
+
 pub main(HelloVar) ->
   {"öä¨", ok, aa123, 3424234.3434, "helloää", [1, asd, "xyz"], HelloVar}.

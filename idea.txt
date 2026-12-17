@@ -1,4 +1,4 @@
-simplified, opionated, pretty erlang
+simplified, opionated and pretty erlang dialect!
 
 - no punctutations
 - no if
