@@ -11,8 +11,9 @@
 
 % Remember to quote words that are also Erlang keywords, such as 'case', 'end' and 'fun', 
 % because tokenizer is itself written in Erlang.
-is_keyword("module") -> true;
-is_keyword("pub") -> true;
+is_keyword('module') -> true;
+is_keyword('pub') -> true;
+is_keyword('case') -> true;
 is_keyword(_) -> false.
 
 % print(Val) ->
@@ -91,9 +92,10 @@ tokenize([$_ | T]=Chars) ->
     {{var, list_to_atom(Token)}, Rest};
 tokenize([C | T]=Chars) when C >= $a, C =< $z ->
     {Name, Rest} = consume_identifier(Chars),
-    Token = case is_keyword(Name) of
-        true -> list_to_atom(Name);
-        false -> {atom, list_to_atom(Name)}    
+    Atom = list_to_atom(Name),
+    Token = case is_keyword(Atom) of
+        true -> Atom;
+        false -> {atom, Atom}    
     end,
     {Token, Rest};
 tokenize([$" | T]) ->
