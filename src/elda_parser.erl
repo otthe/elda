@@ -77,6 +77,9 @@ parse_args(Tokens, Acc) ->
         [Token | _]    -> error({parse_error, line(Token), expected_comma_or_paren})
     end.
 
+
+parse_expr([{string, Line, Items} | T]) ->
+    {{string, Line, Items}, T};
 parse_expr([{Type, _, _} = Token | T])
     when Type =:= var; Type =:= atom; Type =:= integer; Type =:= float ->
     {Token, T};
@@ -94,7 +97,7 @@ parse_sequence(Close, Tokens) ->
         [{Close, _} | T] -> {[], T};
         Rest             -> parse_sequence(Close, Rest, [])
     end.
-
+    
 parse_sequence(Close, Tokens, Acc) ->
     {Item, Rest} = parse_expr(skip_newlines(Tokens)),
     case skip_newlines(Rest) of

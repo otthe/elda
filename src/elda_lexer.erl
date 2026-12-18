@@ -105,6 +105,7 @@ tokenize([$[ | T]) -> {'[', T};
 tokenize([$] | T]) -> {']', T};
 tokenize([$, | T]) -> {',', T};
 tokenize([$. | T]) -> {'.', T};
+%todo: tokenize 'asdasd' as atom (wrapped)
 tokenize([$# | T]) -> 
     consume_line_comment(T);
 % tokenize([$/, $* | T]) ->

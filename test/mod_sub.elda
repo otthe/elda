@@ -25,3 +25,6 @@ pub main(HelloVar, _Useless) ->
 
 pub hello_func() ->
     hello.
+
+test_string() ->
+    "will this string work?".
