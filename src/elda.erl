@@ -18,3 +18,19 @@ scan_file(Path) ->
         {error, Reason} ->
             {error, {Path, file:format_error(Reason)}}
     end.
+
+
+% example for final structure:
+% compile(Source) ->
+%     case lexer:scan(Source) of
+%         {ok, Tokens} ->
+%             case parser:parse(Tokens) of
+%                 {ok, AST} ->
+%                     {ok, AST};
+%                 {error, Reason} ->
+%                     {error, Reason}
+%             end;
+
+%         {error, Reason} ->
+%             {error, Reason}
+%     end.

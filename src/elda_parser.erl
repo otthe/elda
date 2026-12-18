@@ -10,6 +10,15 @@
 line(Token) ->
     element(2, Token).
 
+make_list(Line, Items) ->
+    lists:foldr(fun(Item, Tail) -> {cons, Line, Item, Tail} end,
+                {nil, Line}, Items).
+
+expect(Type, [{Type, _Line} | T]) ->
+    T;
+expect(Type, [Token | _]) ->
+    error({parse_error, line(Token), {expected, Type, got, element(1, Token)}}).
+
 skip_newlines([{newline, _} | T]) -> skip_newlines(T);
 skip_newlines(Tokens)             -> Tokens.
 
@@ -26,7 +35,7 @@ parse_functions([{newline, _} | T], Acc) ->
     parse_functions(T, Acc);
 parse_functions([{eof, _}], Acc) ->
     lists:reverse(Acc);
-parse_functions([{pub, Line} | T], Acc) ->
+parse_functions([{pub, _Line} | T], Acc) ->
     {Form, Rest} = parse_function(T),
     parse_functions(Rest, [{pub, Form} | Acc]);
 parse_functions(Tokens, Acc) ->
@@ -73,19 +82,9 @@ parse_sequence(Close, Tokens, Acc) ->
         [Token | _]      -> error({parse_error, element(2, Token), {expected, ',', 'or', Close}})
     end.
 
-make_list(Line, Items) ->
-    lists:foldr(fun(Item, Tail) -> {cons, Line, Item, Tail} end,
-                {nil, Line}, Items).
-
-expect(Type, [{Type, _Line} | T]) ->
-    T;
-expect(Type, [Token | _]) ->
-    error({parse_error, line(Token), {expected, Type, got, element(1, Token)}}).
-
 parse_function([{atom, Line, FunctionName}, {'(', _} | T]) ->
     {Args, Rest1} = parse_args(T),
     Rest2 = expect('->', Rest1),
-    io:format("Args: ~p~n", [Args]),
     {Body, Rest3} = parse_expr(skip_newlines(Rest2)),
     Rest4 = expect('.', Rest3),
     Clause = {clause, Line, Args, [], [Body]},

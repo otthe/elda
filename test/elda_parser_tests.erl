@@ -4,7 +4,8 @@
 %% Helpers. Their names don't end in _test, so eunit doesn't run them.
 
 parse(Source) ->
-    elda_parser:parse(elda_lexer:scan(Source)).
+    {ok, Tokens} = elda_lexer:scan(Source),
+    elda_parser:parse(Tokens).
 
 %% Puts an expression in a small function and returns only its form.
 %% The expression is always on line 2.
