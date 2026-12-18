@@ -22,11 +22,6 @@ expect(Type, [Token | _]) ->
 skip_newlines([{newline, _} | T]) -> skip_newlines(T);
 skip_newlines(Tokens)             -> Tokens.
 
-parse_module([{module, Line}, {atom, _Line2, ModuleName} | T]) ->
-    {{attribute, Line, module, ModuleName}, T};
-parse_module([Token | _]) ->
-    error({parse_error, element(2, Token), expected_module}).
-
 build_exports(Functions) ->
     build_exports(Functions, []).
 
@@ -51,6 +46,11 @@ parse_program(Tokens) ->
     {Module, Rest} = parse_module(skip_newlines(Tokens)),
     Body = parse_functions(Rest, []),
     [Module | build_exports(Body) ++ build_body(Body)].
+
+parse_module([{module, Line}, {atom, _Line2, ModuleName} | T]) ->
+    {{attribute, Line, module, ModuleName}, T};
+parse_module([Token | _]) ->
+    error({parse_error, element(2, Token), expected_module}).
 
 parse_functions([{newline, _} | T], Acc) ->
     parse_functions(T, Acc);
@@ -113,7 +113,5 @@ parse_function([{atom, Line, FunctionName}, {'(', _} | T]) ->
 parse_function([H | T]) ->
     {something, T}.
 
-
-% todo: call compile:forms in compiler w/o program atom wrapped around
 parse(Tokens) ->
     parse_program(Tokens).

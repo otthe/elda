@@ -15,7 +15,8 @@ scan_file(Path) ->
             {ok, Tokens} = elda_lexer:scan(unicode:characters_to_list(Bin)),
             io:format("~p~n", [Tokens]),
             io:format("~p~n", [ab_form("test/mod_sub.erl")]),
-            elda_parser:parse(Tokens);
+            Forms = elda_parser:parse(Tokens),
+            elda_compiler:compile(Forms);
         {error, Reason} ->
             {error, {Path, file:format_error(Reason)}}
     end.

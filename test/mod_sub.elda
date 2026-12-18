@@ -14,7 +14,7 @@ something(HelloVar, HelloVar2) ->
   ok.
 
 # todo: make string work like list
-returns_something() ->
+pub returns_something() ->
   {[1,2,3, [[{[], ok, [1,2,3]}]]]}.
 
 # this_returns_tuples() ->
