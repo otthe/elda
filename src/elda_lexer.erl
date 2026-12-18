@@ -68,18 +68,18 @@ consume_line_comment([$\n | _] = Rest) -> {empty, Rest};
 consume_line_comment([])               -> {empty, []};
 consume_line_comment([_ | T])          -> consume_line_comment(T).
 
-consume_block_comment([$*, $/ | T], N) -> {{skip, N}, T};
-consume_block_comment([$\n | T], N)    -> consume_block_comment(T, N + 1);
-consume_block_comment([], _N)          -> {{error, unterminated_comment}, []};
-consume_block_comment([_ | T], N)      -> consume_block_comment(T, N).
+% consume_block_comment([$*, $/ | T], N) -> {{skip, N}, T};
+% consume_block_comment([$\n | T], N)    -> consume_block_comment(T, N + 1);
+% consume_block_comment([], _N)          -> {{error, unterminated_comment}, []};
+% consume_block_comment([_ | T], N)      -> consume_block_comment(T, N).
 
 tokenize([C | T]) when C =:= $\s ->
     {empty, T};
 tokenize([C | T]) when C =:= $\n ->
     {newline, T};
-tokenize([C | T]=Chars) when C >= $0, C =< $9 ->
+tokenize([C | _]=Chars) when C >= $0, C =< $9 ->
     consume_number(Chars);
-tokenize([C | T]=Chars) when C >= $A, C =< $Z ->
+tokenize([C | _]=Chars) when C >= $A, C =< $Z ->
     {Token, Rest} = consume_identifier(Chars),
     {{var, list_to_atom(Token)}, Rest};
 %% _ ditched vars 
@@ -105,10 +105,10 @@ tokenize([$[ | T]) -> {'[', T};
 tokenize([$] | T]) -> {']', T};
 tokenize([$, | T]) -> {',', T};
 tokenize([$. | T]) -> {'.', T};
-tokenize([$/, $/ | T]) -> 
+tokenize([$# | T]) -> 
     consume_line_comment(T);
-tokenize([$/, $* | T]) ->
-    consume_block_comment(T, 0); 
+% tokenize([$/, $* | T]) ->
+%     consume_block_comment(T, 0); 
 tokenize([$-, $> | T]) ->
     {'->', T}; 
 tokenize([C | _] = Rest) -> {{error, {unexpected_char, C}}, Rest}.

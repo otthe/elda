@@ -30,3 +30,6 @@ orelse --> or
 1 == 1.0 --> true 
 
 ----------------------------------
+
+replace div and rem with
+// and %

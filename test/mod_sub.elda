@@ -4,30 +4,21 @@
 
 module mod_sub
 
-// one line comment!
+# one line comment!
 
-/*
-  multiline comment with multiple lines in it
-  how cool
-  is this
-  ?
-*/
+# {"öä¨", ok, aa123, 3424234.3434, "helloää", [1, asd, "xyz"], HelloVar}.
 
-/*hello*/
-
-//{"öä¨", ok, aa123, 3424234.3434, "helloää", [1, asd, "xyz"], HelloVar}.
-
-// [1,2,3,4,5] cant put lists or tuples as arguments at the moment
+### [1,2,3,4,5] cant put lists or tuples as arguments at the moment
 
 something(HelloVar, HelloVar2) ->
   ok.
 
-//todo: make string work like list
+# todo: make string work like list
 returns_something() ->
   {[1,2,3, [[{[], ok, [1,2,3]}]]]}.
 
-//this_returns_tuples() ->
-//  {"helo", 123, 3123.23, ok, {data, 34}}.
+# this_returns_tuples() ->
+#  {"helo", 123, 3123.23, ok, {data, 34}}.
 
 pub main(HelloVar, _Useless) ->
   123.23423.

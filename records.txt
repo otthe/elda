@@ -10,3 +10,12 @@ Existing Erlang libraries are the one practical problem, since some of them use 
 It's also the easier decision to change. You can always add records later, but you can't remove them once people are using them.
 
 None of this affects what you're doing now. When you get to maps, you'll need three new tokens: #, => and :=. The forms are in the abstract format docs under map, map_field_assoc (for =>) and map_field_exact (for :=). The key and value are ordinary expressions, so parse_expr does most of the work.
+
+
+
+
+
+Erlang	                       Elixir-style Elda
+    Comment	% hello	              # hello
+    New map	#{name => "Ada"}	    %{name => "Ada"}
+    Update	M#{name := "Bo"}	    %{M | name := "Bo"}
