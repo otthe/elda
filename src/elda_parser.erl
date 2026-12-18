@@ -27,9 +27,30 @@ parse_module([{module, Line}, {atom, _Line2, ModuleName} | T]) ->
 parse_module([Token | _]) ->
     error({parse_error, element(2, Token), expected_module}).
 
+build_exports(Functions) ->
+    build_exports(Functions, []).
+
+build_exports([], Acc) ->
+    lists:reverse(Acc);
+build_exports([{pub, {function, Line, Name, Arity, _}} | T], Acc) ->
+    build_exports(T, [{attribute, Line, export, [{Name, Arity}]} | Acc]);
+build_exports([{private, _} | T], Acc) ->
+    build_exports(T, Acc).
+
+build_body(Functions) ->
+    build_body(Functions, []).
+
+build_body([], Acc) ->
+    lists:reverse(Acc);
+build_body([{_, {function, Line, Name, Arity, _}=Function} | T], Acc) ->
+    build_body(T, [Function | Acc]);
+build_body([H | T], Acc) ->
+    error(unrecognized_function).
+
 parse_program(Tokens) ->
     {Module, Rest} = parse_module(skip_newlines(Tokens)),
-    {program, Module, parse_functions(Rest, [])}.
+    Body = parse_functions(Rest, []),
+    [Module | build_exports(Body) ++ build_body(Body)].
 
 parse_functions([{newline, _} | T], Acc) ->
     parse_functions(T, Acc);
@@ -93,6 +114,6 @@ parse_function([H | T]) ->
     {something, T}.
 
 
-
+% todo: call compile:forms in compiler w/o program atom wrapped around
 parse(Tokens) ->
     parse_program(Tokens).

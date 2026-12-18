@@ -6,6 +6,7 @@
 
 ab_form(FileName) ->
     {ok, Forms} = epp:parse_file(FileName, []),
+    io:format("############### Abstract form: ######### ~n", []),
     io:format("~p~n", [Forms]).
 
 scan_file(Path) ->

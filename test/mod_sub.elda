@@ -22,3 +22,6 @@ returns_something() ->
 
 pub main(HelloVar, _Useless) ->
   123.23423.
+
+pub hello_func() ->
+    hello.
