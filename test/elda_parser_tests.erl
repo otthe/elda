@@ -1,8 +1,6 @@
 -module(elda_parser_tests).
 -include_lib("eunit/include/eunit.hrl").
 
-%% Helpers. Their names don't end in _test, so eunit doesn't run them.
-
 parse(Source) ->
     {ok, Tokens} = elda_lexer:scan(Source),
     elda_parser:parse(Tokens).

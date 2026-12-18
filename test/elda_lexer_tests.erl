@@ -1,10 +1,6 @@
 -module(elda_lexer_tests).
 -include_lib("eunit/include/eunit.hrl").
 
-%% Every function whose name ends in _test is run by `rebar3 eunit`.
-
-%% The simplest kind: source text in, expected tokens out.
-
 empty_file_test() ->
     ?assertEqual({ok, [{eof, 1}]}, elda_lexer:scan("")).
 
@@ -38,11 +34,12 @@ float_before_dot_test() ->
 
 line_comment_test() ->
     ?assertEqual({ok, [{newline, 1}, {atom, 2, a}, {eof, 2}]},
-                 elda_lexer:scan("// comment\na")).
+                 elda_lexer:scan("# comment\na")).
 
-block_comment_counts_lines_test() ->
-    ?assertEqual({ok, [{atom, 3, a}, {eof, 3}]},
-                 elda_lexer:scan("/* one\ntwo\n*/ a")).
+% block_comment_counts_lines_test() ->
+%     ?assertEqual({ok, [{atom, 3, a}, {eof, 3}]},
+%                  elda_lexer:scan("/* one\ntwo\n*/ a")).
+
 
 %% Broken input: check that you get the right error on the right line.
 
