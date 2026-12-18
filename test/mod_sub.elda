@@ -24,7 +24,7 @@ pub main(HelloVar, _Useless) ->
   123.23423.
 
 pub hello_func() ->
-    {hello, 'thisisvalidatom'}.
+    {hello, 'thisisvalidatom', is_this_valid_atom}.
 
 test_string() ->
     "will this string work?".
