@@ -55,6 +55,8 @@ consume_fraction(Rest, Acc) ->
 consume_string(Input) ->
     consume_string(Input, []).
 
+consume_string([$' | T], Acc) ->
+    {{atom, list_to_atom(lists:reverse(Acc))}, T};
 consume_string([$" | T], Acc) ->
     {{string, lists:reverse(Acc)}, T};
 consume_string([$\n | _] = Rest, _Acc) ->
@@ -95,6 +97,8 @@ tokenize([C | T]=Chars) when C >= $a, C =< $z ->
     end,
     {Token, Rest};
 tokenize([$" | T]) ->
+    consume_string(T);
+tokenize([$' | T]) ->
     consume_string(T);
 % tokenize([C | T]) when C =:= $( orelse C =:= $) ->
 tokenize([$( | T]) -> {'(', T};
