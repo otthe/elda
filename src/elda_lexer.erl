@@ -1,29 +1,13 @@
 -module(elda_lexer).
 -export([scan/1]).
 
-% -define(IS_LOWER(C), (C >= $a andalso C =< $z)).
-% -define(IS_UPPER(C), (C >= $A andalso C =< $Z)).
-% -define(IS_DIGIT(C), (C >= $0 andalso C =< $9)).
-
-% is_alpha(C) when C >= $a, C =< $z -> true;
-% is_alpha(C) when C >= $A, C =< $Z -> true;
-% is_alpha(_) -> false.
-
-% Remember to quote words that are also Erlang keywords, such as 'case', 'end' and 'fun', 
-% because tokenizer is itself written in Erlang.
+% quote words that are also Erlang keywords, such as 'case', 'end' and 'fun', 
+% so they dont conflict with erlang compiler
 is_keyword('module') -> true;
 is_keyword('pub') -> true;
 is_keyword('case') -> true;
+%todo: add keywords
 is_keyword(_) -> false.
-
-% print(Val) ->
-%     io:format("~p~n", [Val]).
-
-% is_whitespace($\s) -> true;
-% is_whitespace(_) -> false.
-
-% is_newline($\n) -> true;
-% is_newline(_) -> false.
 
 consume_identifier(Input) ->
     consume_identifier(Input, []).
@@ -85,8 +69,6 @@ tokenize([C | _]=Chars) when C >= $0, C =< $9 ->
 tokenize([C | _]=Chars) when C >= $A, C =< $Z ->
     {Token, Rest} = consume_identifier(Chars),
     {{var, list_to_atom(Token)}, Rest};
-%% _ ditched vars 
-%% todo: maybe this doesnt need separate clause
 tokenize([$_ | T]=Chars) ->
     {Token, Rest} = consume_identifier(Chars),
     {{var, list_to_atom(Token)}, Rest};
@@ -102,7 +84,6 @@ tokenize([$" | T]) ->
     consume_string(T);
 tokenize([$' | T]) ->
     consume_string(T);
-% tokenize([C | T]) when C =:= $( orelse C =:= $) ->
 tokenize([$( | T]) -> {'(', T};
 tokenize([$) | T]) -> {')', T};
 tokenize([${ | T]) -> {'{', T};
@@ -111,7 +92,6 @@ tokenize([$[ | T]) -> {'[', T};
 tokenize([$] | T]) -> {']', T};
 tokenize([$, | T]) -> {',', T};
 tokenize([$. | T]) -> {'.', T};
-%todo: tokenize 'asdasd' as atom (wrapped)
 tokenize([$# | T]) -> 
     consume_line_comment(T);
 % tokenize([$/, $* | T]) ->
@@ -119,8 +99,6 @@ tokenize([$# | T]) ->
 tokenize([$-, $> | T]) ->
     {'->', T}; 
 tokenize([C | _] = Rest) -> {{error, {unexpected_char, C}}, Rest}.
-    %erlang:error(syntax_error).
-    %{empty, T}.
 
 scan(List) ->
     scan(List, [], 1).
