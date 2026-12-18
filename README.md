@@ -6,9 +6,6 @@ Erlang:
 -module(user).
 -export([register/3]).
 
-%% Multiline
-%% comment
-
 %% User registration
 register(Name, Age, Email)
   when is_binary(Name) andalso
@@ -20,15 +17,10 @@ register(Name, Age, Email)
 ```
 
 Elda:
-```erlang
+```elixir
 module user
 
-/*
-  Multiline 
-  comment
-*/
-
-// User registration
+# User registration
 pub register(Name, Age, Email)
     when is_binary(Name)
     and is_integer(Age)
