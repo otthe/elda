@@ -6,18 +6,76 @@
 -define(REJECTED, #{'andalso' => "use 'and' instead of 'andalso'",
                     'orelse'  => "use 'or' instead of 'orelse'",
                     'if'      => "'if' is not supported; use case instead",
-                    'of' => "'of' is not needed when using case expressions",
-                    'div' => "use '//' instead of 'div' for integer division",
-                    'rem' => "use '%' instead of 'rem' for remainder "}).
+                    'of'      => "'of' is not needed; put case clauses on the next line",
+                    'div'     => "use '//' instead of 'div' for integer division",
+                    'rem'     => "use '%' instead of 'rem' for remainder"}).
 
 %% Elda keyword -> Erlang keyword
 -define(KEYWORDS, #{'and' => 'andalso',
                     'or'  => 'orelse'}).
+
 %% words that erl_scan sees as plain atoms but you want as keywords, e.g. fn -> fun
 -define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
 
 %% =================================================
-%% Insert the 'of' that Elda leaves out.
+%% PUBLIC ENTRY
+%% =================================================
+%% Pipeline:
+%%   strip_comments -> erl_scan -> rename_keywords -> insert_of
+%%   -> build_module -> build_exports -> layout
+scan(Raw) ->
+    Src = strip_comments(Raw),
+    {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
+    Tokens1 = insert_of(rename_keywords(Tokens0)),   % rename FIRST, then insert 'of'
+    {ModToks, Tokens2} = build_module(Tokens1),
+    {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
+    Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
+    {ok, ModToks ++ ExportToks ++ Tokens4, PubMap}.
+
+%% =================================================
+%% STRIP COMMENTS OUT BEFORE TOKENIZING
+%% =================================================
+strip_comments(Src) ->
+    Lines = string:split(Src, "\n", all),
+    Numbered = lists:zip(lists:seq(1, length(Lines)), Lines),
+    lists:flatten(lists:join("\n", [strip_line(L, normal, [], N) || {N, L} <- Numbered])).
+
+%% LineNo is only used for error positions; the column is length(Acc) + 1
+%% because Acc holds exactly the characters seen so far on this line.
+strip_line([], _, Acc, _N) -> lists:reverse(Acc);
+strip_line([$\\, C | T], S, Acc, N) when S =/= normal -> strip_line(T, S, [C, $\\ | Acc], N);
+strip_line([$" | T], normal, Acc, N) -> strip_line(T, str,    [$" | Acc], N);
+strip_line([$" | T], str,    Acc, N) -> strip_line(T, normal, [$" | Acc], N);
+strip_line([$' | T], normal, Acc, N) -> strip_line(T, quote,  [$' | Acc], N);
+strip_line([$' | T], quote,  Acc, N) -> strip_line(T, normal, [$' | Acc], N);
+strip_line([$$, C | T], normal, Acc, N) -> strip_line(T, normal, [C, $$ | Acc], N);   % $# char literal
+strip_line([$#, ${ | T], normal, Acc, N) -> strip_line(T, normal, [${, $# | Acc], N); % keep maps #{
+strip_line([$# | _], normal, Acc, _N) -> lists:reverse(Acc);                         % comment: drop rest
+strip_line([$? | _], normal, Acc, N) ->
+    error({elda_error, {N, length(Acc) + 1}, "unexpected '?'"});
+strip_line([$% | T], normal, Acc, N) -> strip_line(T, normal, [$? | Acc], N);        % % -> ? (same width)
+strip_line([C | T], S, Acc, N) -> strip_line(T, S, [C | Acc], N).
+
+%% =================================================
+%% RENAME KEYWORDS AND THROW ERROR FOR REJECTED STUFF
+%% =================================================
+rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)];
+rename_keywords([Tok | T])                -> [rename(Tok) | rename_keywords(T)];
+rename_keywords([])                       -> [].
+
+rename({Kw, P}) when is_map_key(Kw, ?REJECTED) ->
+    error({elda_error, P, maps:get(Kw, ?REJECTED)});    % check FIRST
+rename({Kw, P}) when is_map_key(Kw, ?KEYWORDS) ->
+    {maps:get(Kw, ?KEYWORDS), P};
+rename({'?', P}) ->
+    {'rem', P};                                         % '%' was turned into '?' in strip_line
+rename({atom, P, A}) when is_map_key(A, ?ATOM_KEYWORDS) ->
+    {maps:get(A, ?ATOM_KEYWORDS), P};
+rename(Tok) ->
+    Tok.
+
+%% =================================================
+%% INSERT THE 'of' THAT ELDA LEAVES OUT
 %% =================================================
 insert_of([]) -> [];
 insert_of([{'case', _} = C | T]) ->
@@ -29,7 +87,7 @@ insert_of([{'try', _} = Tr | T]) ->
 insert_of([Tok | T]) ->
     [Tok | insert_of(T)].
 
-%% case Expr <newline> clauses...  → insert 'of' at the line break
+%% case Expr <newline> clauses...  -> insert 'of' at the line break
 case_expr([], _D, Acc) ->
     {lists:reverse(Acc), []};
 case_expr([{'->', P} | _], 0, _Acc) ->
@@ -39,8 +97,8 @@ case_expr([Next | _] = T, 0, [Prev | _] = Acc) when ?TOK_LINE(Next) > ?TOK_LINE(
 case_expr([Tok | T], D, Acc) ->
     case_expr(T, D + depth_change(Tok, T), [Tok | Acc]).
 
-%% try Body <newline> Pattern -> ...   → insert 'of' before the first clause line
-%% try Body <newline> catch ...        → no 'of'
+%% try Body <newline> Pattern -> ...   -> insert 'of' before the first clause line
+%% try Body <newline> catch ...        -> no 'of'
 try_body([], _D, Acc) ->
     {lists:reverse(Acc), []};
 try_body([{Kw, _} | _] = T, 0, Acc) when Kw =:= 'catch'; Kw =:= 'after' ->
@@ -57,6 +115,7 @@ try_body_step([Tok | T], D, Acc) ->
     try_body(T, D + depth_change(Tok, T), [Tok | Acc]).
 
 %% Does the line starting at hd(Toks) contain '->' at depth 0?
+%% (Single line only; used by try_body. The layout pass uses has_arrow_ahead.)
 line_has_arrow([First | _] = T) -> line_has_arrow(T, ?TOK_LINE(First), 0).
 
 line_has_arrow([], _L, _D) -> false;
@@ -65,64 +124,25 @@ line_has_arrow([{'->', _} | _], _L, 0) -> true;
 line_has_arrow([Tok | T], L, D) -> line_has_arrow(T, L, D + depth_change(Tok, T)).
 
 %% Nesting: brackets and blocks that end with 'end'.
-depth_change({'fun', _}, [{'(', _} | _])            -> 1;   % fun(...) -> ... end
-depth_change({'fun', _}, [{var, _, _}, {'(', _} | _]) -> 1;  % fun Name(...) -> ... end
+depth_change({'fun', _}, [{'(', _} | _])              -> 1;   % fun(...) -> ... end
+depth_change({'fun', _}, [{var, _, _}, {'(', _} | _]) -> 1;   % fun Name(...) -> ... end
 depth_change({K, _}, _) when K =:= '('; K =:= '['; K =:= '{'; K =:= '<<';
-                             K =:= 'case'; K =:= 'receive'; K =:= 'try'; K =:= 'begin' -> 1;
+                             K =:= 'case'; K =:= 'receive'; K =:= 'try';
+                             K =:= 'begin'; K =:= 'maybe' -> 1;
 depth_change({K, _}, _) when K =:= ')'; K =:= ']'; K =:= '}'; K =:= '>>'; K =:= 'end' -> -1;
 depth_change(_, _) -> 0.
 
 %% =================================================
-%%  rename keywords and throw error for rejected stuff
+%% BUILD MODULE TOKENS FROM THE "module mod_name" SYNTAX
 %% =================================================
-rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)];
-rename_keywords([Tok | T])                -> [rename(Tok) | rename_keywords(T)];
-rename_keywords([])                       -> [].
-
-rename({Kw, P}) when is_map_key(Kw, ?REJECTED) ->
-    error({elda_error, P, maps:get(Kw, ?REJECTED)});    % check FIRST
-rename({Kw, P}) when is_map_key(Kw, ?KEYWORDS) ->
-    {maps:get(Kw, ?KEYWORDS), P};
-rename({'?', P}) -> {'rem', P}; % we replace new rem syntax (%) with '?' which so its not considered comment
-rename({atom, P, A}) when is_map_key(A, ?ATOM_KEYWORDS) ->
-    {maps:get(A, ?ATOM_KEYWORDS), P};
-rename(Tok) ->
-    Tok.
-
-%% =================================================
-% STRIP COMMENTS OUT BEFORE TOKENIZING
-%% =================================================
-strip_comments(Src) ->
-    Lines = string:split(Src, "\n", all),
-    lists:flatten(lists:join("\n", [strip_line(L, normal, []) || L <- Lines])).
-
-strip_line([], _, Acc) -> lists:reverse(Acc);
-strip_line([$\\, C | T], S, Acc) when S =/= normal -> strip_line(T, S, [C, $\\ | Acc]);
-strip_line([$" | T], normal, Acc) -> strip_line(T, str,    [$" | Acc]);
-strip_line([$" | T], str,    Acc) -> strip_line(T, normal, [$" | Acc]);
-strip_line([$' | T], normal, Acc) -> strip_line(T, quote,  [$' | Acc]);
-strip_line([$' | T], quote,  Acc) -> strip_line(T, normal, [$' | Acc]);
-strip_line([$$, C | T], normal, Acc) -> strip_line(T, normal, [C, $$ | Acc]); % $# char literal
-strip_line([$#, ${ | T], normal, Acc) -> strip_line(T, normal, [${, $# | Acc]); % keep maps #{
-strip_line([$# | _], normal, Acc) -> lists:reverse(Acc);                       % comment: drop rest
-strip_line([$? | _], normal, _Acc) -> error({elda_error, 1, "unexpected '?'"}); % todo: make sure this is correct
-strip_line([$% | T], normal, Acc) -> strip_line(T, normal, [$? | Acc]);  % % → ?  (same width)
-strip_line([C | T], S, Acc) -> strip_line(T, S, [C | Acc]).
-
-%% =================================================
-% BUILD MODULE TOKENS FROM THE "module mod_name" SYNTAX
-%% =================================================
-% build_module([{atom, _Pos, module}, {atom, _Pos2, ModName} | T]) when is_atom(ModName) ->
-%     Mod = [{'-',1}, {atom,1,module}, {'(',1}, {atom,1,ModName}, {')',1}, {dot,1}],
-%     {Mod, T};
 build_module([{atom, Pos, module}, {atom, Pos2, ModName} | T]) ->
     Mod = [{'-',Pos}, {atom,Pos,module}, {'(',Pos2}, {atom,Pos2,ModName}, {')',Pos2}, {dot,Pos2}],
     {Mod, T};
 build_module(_) ->
-    error(module_not_found).
+    error({elda_error, {1, 1}, "file must start with 'module name'"}).
 
 %% =================================================
-%% Build exports and also store pub function locations on map for better debugging later
+%% BUILD EXPORTS AND STORE PUB FUNCTION LOCATIONS
 %% =================================================
 
 %% Returns {ExportTokens, TokensWithoutPub, PubMap}
@@ -151,6 +171,8 @@ collect_pubs([{atom, Pos, pub} | T], Depth, Acc, Pubs) ->
             collect_pubs(T, Depth, Acc, [{Name, Arity, Pos} | Pubs]);   % pub dropped
         [{atom, _, _}, {'(', _} | _] ->
             error({elda_error, Pos, "pub is only allowed on top-level functions"});
+        [{'fun', _} | _] ->
+            error({elda_error, Pos, "funs can't be exported; return the fun from a pub function instead"});
         _ ->
             error({elda_error, Pos, "pub must be followed by a function definition"})
     end;
@@ -161,7 +183,7 @@ collect_pubs([{'fun', _} = F, {'(', _} = P | T], Depth, Acc, Pubs) ->
 collect_pubs([{'fun', _} = F, {var, _, _} = V, {'(', _} = P | T], Depth, Acc, Pubs) ->
     collect_pubs(T, Depth + 1, [P, V, F | Acc], Pubs);
 collect_pubs([{Kw, _} = Tok | T], Depth, Acc, Pubs)
-  when Kw =:= 'case'; Kw =:= 'receive'; Kw =:= 'try'; Kw =:= 'begin' ->
+  when Kw =:= 'case'; Kw =:= 'receive'; Kw =:= 'try'; Kw =:= 'begin'; Kw =:= 'maybe' ->
     collect_pubs(T, Depth + 1, [Tok | Acc], Pubs);
 collect_pubs([{'end', _} = Tok | T], Depth, Acc, Pubs) ->
     collect_pubs(T, Depth - 1, [Tok | Acc], Pubs);
@@ -194,7 +216,6 @@ export_tokens([{_, _, P0} | _] = Entries) ->
     Body  = lists:append(lists:join([{',', P0}], Items)),
     [{'-',P0}, {atom,P0,export}, {'(',P0}, {'[',P0}] ++ Body ++ [{']',P0}, {')',P0}, {dot,P0}].
 
-
 %% ============================================================
 %% LAYOUT: insert ',' ';' '.' at line breaks
 %% ============================================================
@@ -202,7 +223,7 @@ export_tokens([{_, _, P0} | _] = Entries) ->
 layout([]) -> [];
 layout(Toks) ->
     [First | Rest] = group_lines(Toks),
-    Fun0 = case header_name(First) of {ok, N} -> N; none -> none end,
+    Fun0 = case header_name(First, Rest) of {ok, N} -> N; none -> none end,
     Out = layout_lines(Rest, lists:last(First), update_stack(First, []),
                        Fun0, lists:reverse(First)),
     close_last(Out).
@@ -210,15 +231,16 @@ layout(Toks) ->
 layout_lines([], _Prev, _Stack, _Fun, Acc) ->
     lists:reverse(Acc);
 layout_lines([Line | Rest], Prev, Stack, Fun, Acc) ->
-    {Sep, Fun2} = separator(Prev, Line, Stack, Fun),
+    {Sep, Fun2} = separator(Prev, Line, Rest, Stack, Fun),
     Acc2 = lists:reverse(Line, Sep ++ Acc),        % Acc is reversed: Sep goes before Line
     layout_lines(Rest, lists:last(Line), update_stack(Line, Stack), Fun2, Acc2).
 
 %% Decide what goes between the previous line and Line.
-separator(Prev, [Next | _] = Line, Stack, Fun) ->
+%% Rest = the lines after Line, used to look ahead over multi-line headers/guards.
+separator(Prev, [Next | _] = Line, Rest, Stack, Fun) ->
     P = element(2, Prev),                          % put separator at end of previous line
     Header = case Stack of
-                 [] -> header_name(Line);
+                 [] -> header_name(Line, Rest);
                  _  -> none
              end,
     Fun2 = case Header of {ok, Name} -> Name; none -> Fun end,
@@ -227,12 +249,12 @@ separator(Prev, [Next | _] = Line, Stack, Fun) ->
               _ ->
                   Continues = prev_continues(Prev) orelse next_continues(Next),
                   if
-                      Continues                         -> [];
+                      Continues                          -> [];
                       Stack =:= [], Header =:= {ok, Fun} -> [{';', P}];
                       Stack =:= [], Header =/= none      -> [{dot, P}];
                       Stack =:= []                       -> [{',', P}];
                       true ->
-                          case line_has_arrow(Line) of
+                          case has_arrow_ahead(Line, Rest) of   % multi-line guards in case too
                               true  -> [{';', P}];
                               false -> [{',', P}]
                           end
@@ -240,7 +262,7 @@ separator(Prev, [Next | _] = Line, Stack, Fun) ->
           end,
     {Sep, Fun2}.
 
-%% A function clause header: name( ... -> on one line.
+%% A function clause header: name( ... possibly over several continued lines ... ->
 header_name([{atom, _, Name}, {'(', _} | _] = Line, Rest) ->
     case has_arrow_ahead(Line, Rest) of
         true  -> {ok, Name};
@@ -293,7 +315,7 @@ prev_continues(Tok) ->
        '++', '--', '==', '/=', '=<', '<', '>=', '>', '=:=', '=/=']).
 
 %% Next line starts with something that can't begin an expression.
-%% '-', '+', 'not', 'bnot' are NOT here: at line start they're unary → new expression.
+%% '-', '+', 'not', 'bnot' are NOT here: at line start they're unary -> new expression.
 next_continues(Tok) ->
     lists:member(element(1, Tok),
       [')', ']', '}', '>>', ',', ';', dot, '->', '|', '||', '<-', '<=', '=', '!',
@@ -313,14 +335,3 @@ close_last(Toks) ->
         {dot, _} -> Toks;
         Last     -> Toks ++ [{dot, element(2, Last)}]
     end.
-
-%% =================================================
-%% PUBLIC ENTRY
-%% =================================================
-scan(Raw) ->
-    Src = strip_comments(Raw),
-    {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
-    Tokens1 = insert_of(rename_keywords(Tokens0)),   % rename FIRST, then insert 'of'
-    {ModToks, Tokens2} = build_module(Tokens1),
-    {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
-    {ok, ModToks ++ ExportToks ++ Tokens3, PubMap}.
