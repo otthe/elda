@@ -1,0 +1,122 @@
+-module(elda_tests).
+-include_lib("eunit/include/eunit.hrl").
+
+%% Run with:  rebar3 eunit
+%% Every .elda file lives in test/. Each "ok" file is compiled and loaded
+%% once (setup), then its functions are called. Each "err" file must fail
+%% with the expected position and message.
+
+%% =================================================
+%% HELPERS
+%% =================================================
+
+load(File) ->
+    {ok, Mod, _Warnings} = elda:compile("test/" ++ File, []),
+    Mod.
+
+errors(File) ->
+    {error, Errors} = elda:compile("test/" ++ File, []),
+    Errors.
+
+%% =================================================
+%% FILES THAT MUST COMPILE AND RUN
+%% =================================================
+
+of_test_() ->
+    {setup, fun() -> load("of_test.elda") end,
+     fun(_) ->
+         [?_assertEqual(zero,                  of_test:classify(0)),
+          ?_assertEqual({ok, 3},               of_test:safe_div(7, 2)),
+          ?_assertEqual({error, div_by_zero},  of_test:safe_div(1, 0))]
+     end}.
+
+layout_test_() ->
+    {setup, fun() -> load("layout_test.elda") end,
+     fun(_) ->
+         [?_assertEqual(zero,                  layout_test:classify(0)),
+          ?_assertEqual(other,                 layout_test:classify(5)),
+          ?_assertEqual({6, 7},                layout_test:calc(3)),
+          ?_assertEqual(1,                     layout_test:fact(0)),
+          ?_assertEqual(120,                   layout_test:fact(5)),
+          ?_assertEqual({ok, 3},               layout_test:safe_div(7, 2)),
+          ?_assertEqual({error, div_by_zero},  layout_test:safe_div(1, 0)),
+          ?_assertEqual([4, 6],                layout_test:mapper([1, 2]))]
+     end}.
+
+guard_test_() ->
+    {setup, fun() -> load("guard_test.elda") end,
+     fun(_) ->
+         [?_assertEqual(world,                 guard_test:hello()),
+          ?_assertEqual({ok, <<"a">>, 20, <<"e">>},
+                        guard_test:register(<<"a">>, 20, <<"e">>)),
+          ?_assertEqual({error, invalid},      guard_test:register(<<"a">>, 17, <<"e">>)),
+          ?_assertEqual({error, invalid},      guard_test:register(1, 2, 3)),
+          ?_assertEqual(small,                 guard_test:check(5)),
+          ?_assertEqual(other,                 guard_test:check(50)),
+          ?_assertEqual(other,                 guard_test:check(-1))]
+     end}.
+
+guard_ok_test_() ->
+    {setup, fun() -> load("guard_ok.elda") end,
+     fun(_) ->
+         [?_assertEqual(small,   guard_ok:range(5)),
+          ?_assertEqual(number,  guard_ok:range(50)),
+          ?_assertEqual(number,  guard_ok:range(2.5)),
+          ?_assertEqual(other,   guard_ok:range(a)),
+          ?_assertEqual(yes,     guard_ok:has_key(a, #{a => 1})),
+          ?_assertEqual(no,      guard_ok:has_key(b, #{a => 1})),
+          ?_assertEqual(no,      guard_ok:has_key(a, not_a_map)),
+          ?_assertEqual(true,    guard_ok:first_ok({ok, 1})),
+          ?_assertEqual(false,   guard_ok:first_ok({error, 1})),
+          ?_assertEqual(pos,     guard_ok:sign(3)),
+          ?_assertEqual(nonpos,  guard_ok:sign(-3)),
+          ?_assertEqual(nonpos,  guard_ok:sign(0)),
+          ?_assertEqual([2, 4],  guard_ok:evens([1, 2, 3, 4, a]))]
+     end}.
+
+%% Non-pub functions must not be exported.
+not_exported_test() ->
+    load("guard_ok.elda"),
+    ?assertEqual([], [F || {F, _} <- guard_ok:module_info(exports),
+                           not lists:member(F, [range, has_key, first_ok, sign,
+                                                evens, module_info])]).
+
+%% =================================================
+%% FILES THAT MUST FAIL WITH A SPECIFIC ERROR
+%% =================================================
+
+guard_err_comma_test() ->
+    ?assertEqual([{{3, 30}, "use 'and' instead of ',' in guards"}],
+                 errors("guard_err_comma.elda")).
+
+guard_err_semi_test() ->
+    ?assertEqual([{{3, 30}, "use 'or' instead of ';' in guards"}],
+                 errors("guard_err_semi.elda")).
+
+guard_err_case_test() ->
+    ?assertEqual([{{5, 21}, "use 'and' instead of ',' in guards"}],
+                 errors("guard_err_case.elda")).
+
+guard_err_fun_test() ->
+    ?assertEqual([{{4, 21}, "use 'and' instead of ',' in guards"}],
+                 errors("guard_err_fun.elda")).
+
+%% =================================================
+%% INLINE ERROR CASES (no file needed)
+%% =================================================
+
+err(Src) ->
+    {error, Errors} = elda:compile_string(Src, "inline"),
+    Errors.
+
+rejected_keywords_test_() ->
+    [?_assertMatch([{_, "use 'and' instead of 'andalso'"}],
+                   err("module m\npub f(X) -> X andalso true\n")),
+     ?_assertMatch([{_, "'if' is not supported; use case instead"}],
+                   err("module m\npub f(X) ->\n    if X -> a end\n")),
+     ?_assertMatch([{_, "'of' is not needed; put case clauses on the next line"}],
+                   err("module m\npub f(X) ->\n    case X of\n        _ -> a\n    end\n")),
+     ?_assertMatch([{{3, 14}, "case clauses must start on a new line"}],
+                   err("module m\npub f(X) ->\n    case X _ -> a end\n")),
+     ?_assertMatch([{_, "pub is only allowed on top-level functions"}],
+                   err("module m\npub f(X) ->\n    case X\n        _ -> pub g() -> a\n    end\n"))].
