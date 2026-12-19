@@ -288,6 +288,8 @@ header_name(_, _) -> none.
 %% for a '->' at depth 0.
 has_arrow_ahead(Line, Rest) -> arrow_scan(Line, Rest, 0, none).
 
+arrow_scan(_Toks, _Rest, D, _Prev) when D < 0 ->
+    false;                                              % left the enclosing block: not a clause
 arrow_scan([{'->', _} | _], _Rest, 0, _Prev) ->
     true;
 arrow_scan([Tok | T], Rest, D, _Prev) ->
@@ -301,6 +303,20 @@ arrow_scan([], [[Next | _] = Line | More], 0, Prev) ->
         true  -> arrow_scan(Line, More, 0, Prev);
         false -> false                                    % expression ended, no '->'
     end.
+
+% arrow_scan([{'->', _} | _], _Rest, 0, _Prev) ->
+%     true;
+% arrow_scan([Tok | T], Rest, D, _Prev) ->
+%     arrow_scan(T, Rest, D + depth_change(Tok, T), Tok);
+% arrow_scan([], [], _D, _Prev) ->
+%     false;
+% arrow_scan([], [Line | More], D, Prev) when D > 0 ->      % inside brackets: always continues
+%     arrow_scan(Line, More, D, Prev);
+% arrow_scan([], [[Next | _] = Line | More], 0, Prev) ->
+%     case prev_continues(Prev) orelse next_continues(Next) of
+%         true  -> arrow_scan(Line, More, 0, Prev);
+%         false -> false                                    % expression ended, no '->'
+%     end.
 
 %% Track what we're inside: brackets vs blocks that end with 'end'.
 update_stack([], S) -> S;

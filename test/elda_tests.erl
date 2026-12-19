@@ -120,3 +120,17 @@ rejected_keywords_test_() ->
                    err("module m\npub f(X) ->\n    case X _ -> a end\n")),
      ?_assertMatch([{_, "pub is only allowed on top-level functions"}],
                    err("module m\npub f(X) ->\n    case X\n        _ -> pub g() -> a\n    end\n"))].
+
+
+begin_block_test() ->
+    Src = "module bb\n"
+          "pub block() ->\n"
+          "    begin\n"
+          "        X = 2\n"
+          "        Y = 3\n"
+          "        X * Y\n"
+          "    end\n"
+          "pub after_it() -> ok\n",
+    ?assertMatch({ok, bb, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual(6,  bb:block()),
+    ?assertEqual(ok, bb:after_it()).

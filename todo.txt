@@ -34,3 +34,13 @@ guard_ok:has_key(a, #{a => 1}). %% yes
 guard_ok:first_ok({ok, 1}).     %% true
 guard_ok:sign(-3).              %% nonpos
 guard_ok:evens([1,2,3,4]).      %% [2,4]
+
+
+--------------------------------------------
+6. The known limitations. Each is small:
+
+a multi-line guard in a try ... of clause
+the old prefix catch Expr
+unary - at the start of a line
+
+Decide whether each one is fixed, rejected, or documented.
