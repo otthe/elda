@@ -2,3 +2,18 @@
 -support ++ operator
 -operators one by one, design precedence from the begingging
 -replace ?MODULE macro --> module_name()
+
+
+how to handle stuff like this?
+
+depth_change({K, _}, _) when K =:= '('; K =:= '['; K =:= '{'; K =:= '<<';
+                             K =:= 'case'; K =:= 'receive'; K =:= 'try'; K =:= 'begin' -> 1;
+depth_change({K, _}, _) when K =:= ')'; K =:= ']'; K =:= '}'; K =:= '>>'; K =:= 'end' -> -1;
+
+
+diffs: 
+- support only shortcircuit and + or 
+- no xor
+- no of needed, clauses start on new line
+- div and rem are renamed to // and %
+- comments are '#' instead of '%'

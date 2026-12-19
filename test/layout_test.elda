@@ -1,0 +1,29 @@
+module layout_test
+
+pub classify(X) ->
+    case X
+        0 -> zero
+        _ -> other
+    end
+
+pub calc(X) ->
+    Y = X * 2
+    Z = Y +
+        1
+    {Y, Z}
+
+pub fact(0) -> 1
+fact(N) -> N * fact(N - 1)
+
+pub safe_div(A, B) ->
+    try A // B
+        R -> {ok, R}
+    catch
+        error:badarith -> {error, div_by_zero}
+    end
+
+pub mapper(L) ->
+    lists:map(fn(X) ->
+        Y = X + 1
+        Y * 2
+    end, L)

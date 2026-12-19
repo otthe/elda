@@ -195,6 +195,125 @@ export_tokens([{_, _, P0} | _] = Entries) ->
     [{'-',P0}, {atom,P0,export}, {'(',P0}, {'[',P0}] ++ Body ++ [{']',P0}, {')',P0}, {dot,P0}].
 
 
+%% ============================================================
+%% LAYOUT: insert ',' ';' '.' at line breaks
+%% ============================================================
+
+layout([]) -> [];
+layout(Toks) ->
+    [First | Rest] = group_lines(Toks),
+    Fun0 = case header_name(First) of {ok, N} -> N; none -> none end,
+    Out = layout_lines(Rest, lists:last(First), update_stack(First, []),
+                       Fun0, lists:reverse(First)),
+    close_last(Out).
+
+layout_lines([], _Prev, _Stack, _Fun, Acc) ->
+    lists:reverse(Acc);
+layout_lines([Line | Rest], Prev, Stack, Fun, Acc) ->
+    {Sep, Fun2} = separator(Prev, Line, Stack, Fun),
+    Acc2 = lists:reverse(Line, Sep ++ Acc),        % Acc is reversed: Sep goes before Line
+    layout_lines(Rest, lists:last(Line), update_stack(Line, Stack), Fun2, Acc2).
+
+%% Decide what goes between the previous line and Line.
+separator(Prev, [Next | _] = Line, Stack, Fun) ->
+    P = element(2, Prev),                          % put separator at end of previous line
+    Header = case Stack of
+                 [] -> header_name(Line);
+                 _  -> none
+             end,
+    Fun2 = case Header of {ok, Name} -> Name; none -> Fun end,
+    Sep = case Stack of
+              [bracket | _] -> [];
+              _ ->
+                  Continues = prev_continues(Prev) orelse next_continues(Next),
+                  if
+                      Continues                         -> [];
+                      Stack =:= [], Header =:= {ok, Fun} -> [{';', P}];
+                      Stack =:= [], Header =/= none      -> [{dot, P}];
+                      Stack =:= []                       -> [{',', P}];
+                      true ->
+                          case line_has_arrow(Line) of
+                              true  -> [{';', P}];
+                              false -> [{',', P}]
+                          end
+                  end
+          end,
+    {Sep, Fun2}.
+
+%% A function clause header: name( ... -> on one line.
+header_name([{atom, _, Name}, {'(', _} | _] = Line, Rest) ->
+    case has_arrow_ahead(Line, Rest) of
+        true  -> {ok, Name};
+        false -> none
+    end;
+header_name(_, _) -> none.
+
+%% Scan from the start of Line, following continuation lines,
+%% for a '->' at depth 0.
+has_arrow_ahead(Line, Rest) -> arrow_scan(Line, Rest, 0, none).
+
+arrow_scan([{'->', _} | _], _Rest, 0, _Prev) ->
+    true;
+arrow_scan([Tok | T], Rest, D, _Prev) ->
+    arrow_scan(T, Rest, D + depth_change(Tok, T), Tok);
+arrow_scan([], [], _D, _Prev) ->
+    false;
+arrow_scan([], [Line | More], D, Prev) when D > 0 ->      % inside brackets: always continues
+    arrow_scan(Line, More, D, Prev);
+arrow_scan([], [[Next | _] = Line | More], 0, Prev) ->
+    case prev_continues(Prev) orelse next_continues(Next) of
+        true  -> arrow_scan(Line, More, 0, Prev);
+        false -> false                                    % expression ended, no '->'
+    end.
+
+%% Track what we're inside: brackets vs blocks that end with 'end'.
+update_stack([], S) -> S;
+update_stack([{'fun', _} | [{'(', _} | _] = T], S)              -> update_stack(T, [block | S]);
+update_stack([{'fun', _} | [{var, _, _}, {'(', _} | _] = T], S) -> update_stack(T, [block | S]);
+update_stack([{K, _} | T], S)
+  when K =:= 'case'; K =:= 'receive'; K =:= 'try'; K =:= 'begin'; K =:= 'maybe' ->
+    update_stack(T, [block | S]);
+update_stack([{K, _} | T], S)
+  when K =:= '('; K =:= '['; K =:= '{'; K =:= '<<' ->
+    update_stack(T, [bracket | S]);
+update_stack([{K, _} | T], [_ | S])
+  when K =:= ')'; K =:= ']'; K =:= '}'; K =:= '>>'; K =:= 'end' ->
+    update_stack(T, S);
+update_stack([_ | T], S) ->
+    update_stack(T, S).
+
+%% Previous line ends with something that needs more.
+prev_continues(Tok) ->
+    lists:member(element(1, Tok),
+      [',', ';', dot, '->', '(', '[', '{', '<<', '|', '||', '<-', '<=', '=', '!',
+       ':', '::', '#', '=>', ':=', '?=',
+       'when', 'of', 'case', 'receive', 'try', 'begin', 'catch', 'after', 'fun',
+       'maybe', 'else', 'andalso', 'orelse', 'xor', 'not', 'bnot',
+       '+', '-', '*', '/', 'div', 'rem', 'band', 'bor', 'bxor', 'bsl', 'bsr',
+       '++', '--', '==', '/=', '=<', '<', '>=', '>', '=:=', '=/=']).
+
+%% Next line starts with something that can't begin an expression.
+%% '-', '+', 'not', 'bnot' are NOT here: at line start they're unary → new expression.
+next_continues(Tok) ->
+    lists:member(element(1, Tok),
+      [')', ']', '}', '>>', ',', ';', dot, '->', '|', '||', '<-', '<=', '=', '!',
+       ':', '::', '=>', ':=',
+       'when', 'of', 'end', 'catch', 'after', 'else', 'andalso', 'orelse', 'xor',
+       '*', '/', 'div', 'rem', 'band', 'bor', 'bxor', 'bsl', 'bsr',
+       '++', '--', '==', '/=', '=<', '<', '>=', '>', '=:=', '=/=']).
+
+group_lines([]) -> [];
+group_lines([T | _] = Toks) ->
+    L = ?TOK_LINE(T),
+    {Same, Rest} = lists:splitwith(fun(X) -> ?TOK_LINE(X) =:= L end, Toks),
+    [Same | group_lines(Rest)].
+
+close_last(Toks) ->
+    case lists:last(Toks) of
+        {dot, _} -> Toks;
+        Last     -> Toks ++ [{dot, element(2, Last)}]
+    end.
+
 %% =================================================
 %% PUBLIC ENTRY
 %% =================================================
@@ -205,23 +324,3 @@ scan(Raw) ->
     {ModToks, Tokens2} = build_module(Tokens1),
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
     {ok, ModToks ++ ExportToks ++ Tokens3, PubMap}.
-
-% read_erl_file(FileName) ->
-%     {ok, Bin} = file:read_file(FileName),
-%     io:format("========ERLANG================~n", []),
-%     Src = erl_scan:string(unicode:characters_to_list(Bin), {1,1}),
-%     io:format("~p~n", [Src]).
-
-% scan(Path) ->
-%     case file:read_file(Path) of
-%         {ok, Bin} ->
-%             Src = strip_comments(unicode:characters_to_list(Bin)),
-%             read_erl_file("test/mod_sub.erl"),
-%             io:format("========ELDA================~n", []),
-%         {ok, Tokens, _EndLoc} = erl_scan:string(Src, {1,1}),
-%         {ModToks, Tokens2} = build_module(Tokens),
-%         {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
-%         {ok, ModToks ++ ExportToks ++ Tokens3, PubMap};
-%         {error, Reason} ->
-%             {error, {Path, file:format_error(Reason)}}
-%     end.
