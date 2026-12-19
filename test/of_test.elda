@@ -1,0 +1,14 @@
+module of_test
+
+pub classify(X) ->
+    case X
+        0 -> zero
+        N -> positive
+    end.
+
+pub safe_div(A, B) ->
+    try A // B
+        R -> {ok, R}
+    catch
+        error:badarith -> {error, div_by_zero}
+    end.
