@@ -15,7 +15,8 @@
                     'or'  => 'orelse'}).
 
 %% words that erl_scan sees as plain atoms but you want as keywords, e.g. fn -> fun
--define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
+% -define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
+-define(ATOM_KEYWORDS, #{}).
 
 %% =================================================
 %% PUBLIC ENTRY

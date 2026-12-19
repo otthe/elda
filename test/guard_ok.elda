@@ -22,7 +22,7 @@ pub sign(X) ->
 
 # guard in a fun, plus normal body commas after it
 pub evens(L) ->
-    lists:filter(fn(X) when is_integer(X) and X % 2 == 0 -> true
+    lists:filter(fun(X) when is_integer(X) and X % 2 == 0 -> true
                    (_) -> false
                  end, L)
 

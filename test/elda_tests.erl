@@ -98,7 +98,7 @@ guard_err_case_test() ->
                  errors("guard_err_case.elda")).
 
 guard_err_fun_test() ->
-    ?assertEqual([{{4, 21}, "use 'and' instead of ',' in guards"}],
+    ?assertEqual([{{4, 22}, "use 'and' instead of ',' in guards"}],
                  errors("guard_err_fun.elda")).
 
 %% =================================================
@@ -202,7 +202,7 @@ multiline_args_test() ->
     Src = "module mla\n"
           "pub sum_list() ->\n"
           "    lists:foldl(\n"
-          "        fn(X, Acc) -> X + Acc end\n"
+          "        fun(X, Acc) -> X + Acc end\n"
           "        0\n"
           "        [1, 2, 3])\n"
           "pub items() ->\n"

@@ -23,7 +23,7 @@ pub safe_div(A, B) ->
     end
 
 pub mapper(L) ->
-    lists:map(fn(X) ->
+    lists:map(fun(X) ->
         Y = X + 1
         Y * 2
     end, L)
