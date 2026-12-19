@@ -185,3 +185,13 @@ missing_callback_warns_test() ->
           "pub handle_cast(_, S) -> {noreply, S}\n",
     {ok, mc, Warnings} = elda:compile_string(Src, "inline"),
     ?assert(lists:any(fun({_, W}) -> string:find(W, "init/1") =/= nomatch end, Warnings)).
+%% ==========================================================
+%% arity test
+%% ==========================================================
+same_name_different_arity_test() ->
+    Src = "module ar\n"
+          "pub f(X) -> X\n"
+          "pub f(X, Y) -> X + Y\n",
+    ?assertMatch({ok, ar, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual(1, ar:f(1)),
+    ?assertEqual(3, ar:f(1, 2)).

@@ -309,12 +309,19 @@ separator(Prev, [Next | _] = Line, Rest, Stack, Fun) ->
     {Sep, Fun2}.
 
 %% A function clause header: name( ... possibly over several continued lines ... ->
-header_name([{atom, _, Name}, {'(', _} | _] = Line, Rest) ->
+header_name([{atom, P, Name}, {'(', _} | ArgToks] = Line, Rest) ->
     case has_arrow_ahead(Line, Rest) of
-        true  -> {ok, Name};
+        true  -> {ok, {Name, count_args(ArgToks ++ lists:append(Rest), P)}};
         false -> none
     end;
 header_name(_, _) -> none.
+
+% header_name([{atom, _, Name}, {'(', _} | _] = Line, Rest) ->
+%     case has_arrow_ahead(Line, Rest) of
+%         true  -> {ok, Name};
+%         false -> none
+%     end;
+% header_name(_, _) -> none.
 
 %% Scan from the start of Line, following continuation lines,
 %% for a '->' at depth 0.
@@ -335,7 +342,7 @@ arrow_scan([], [[Next | _] = Line | More], 0, Prev) ->
         true  -> arrow_scan(Line, More, 0, Prev);
         false -> false                                    % expression ended, no '->'
     end.
-    
+
 %% Track what we're inside: brackets vs blocks that end with 'end'.
 update_stack([], S) -> S;
 update_stack([{'fun', _} | [{'(', _} | _] = T], S)              -> update_stack(T, [block | S]);
