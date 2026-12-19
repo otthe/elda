@@ -1,5 +1,5 @@
 -module(elda).
--export([compile/1, compile/2, compile_string/2]).
+-export([compile/1, compile/2, compile_string/2, compile_string/3]).
 
 %% =================================================
 %% PUBLIC API
@@ -13,11 +13,14 @@ compile(Path) ->
     compile(Path, [report]).
 
 %% Options:
-%%   report  - print errors and warnings (leave it out in tests)
+%%   report         - print errors and warnings (leave it out in tests)
+%%   {outdir, Dir}  - also write Module.beam into Dir
+%%   no_load        - don't load the module into the running VM
+%%                    (used by the rebar3 plugin)
 compile(Path, Opts) ->
     Result = case file:read_file(Path) of
                  {ok, Bin} ->
-                     compile_string(unicode:characters_to_list(Bin), Path);
+                     compile_string(unicode:characters_to_list(Bin), Path, Opts);
                  {error, Reason} ->
                      {error, [{none, file:format_error(Reason)}]}
              end,
@@ -29,10 +32,13 @@ compile(Path, Opts) ->
 
 %% Compile Elda source held in a string. Path is only used in messages.
 compile_string(Src, Path) ->
+    compile_string(Src, Path, []).
+
+compile_string(Src, Path, Opts) ->
     try
         {ok, Tokens, _PubMap} = elda_scan:scan(Src),
         Forms = parse_forms(split_forms(Tokens)),
-        compile_forms(Forms, Path)
+        compile_forms(Forms, Path, Opts)
     catch
         error:{elda_error, Pos, Msg} ->
             {error, [{Pos, Msg}]}
@@ -66,17 +72,39 @@ parse_form(Toks) ->
     end.
 
 %% =================================================
-%% FORMS -> BEAM -> LOADED MODULE
+%% FORMS -> BEAM -> (FILE) -> (LOADED MODULE)
 %% =================================================
 
-compile_forms(Forms, Path) ->
-    case compile:forms(Forms, [return_errors, return_warnings, {source, Path}]) of
+compile_forms(Forms, Path, Opts) ->
+    case compile:forms(Forms, [debug_info, return_errors, return_warnings,
+                               {source, Path}]) of
         {ok, Mod, Bin, Warnings} ->
-            code:purge(Mod),                              % drop old code so reloading works
-            {module, Mod} = code:load_binary(Mod, Path, Bin),
+            ok = maybe_write_beam(Mod, Bin, Opts),
+            ok = maybe_load(Mod, Bin, Path, Opts),
             {ok, Mod, diagnostics(Warnings)};
         {error, Errors, _Warnings} ->
             {error, diagnostics(Errors)}
+    end.
+
+%% {outdir, Dir}: write Dir/Module.beam
+maybe_write_beam(Mod, Bin, Opts) ->
+    case proplists:get_value(outdir, Opts) of
+        undefined ->
+            ok;
+        Dir ->
+            ok = filelib:ensure_dir(filename:join(Dir, "x")),
+            ok = file:write_file(filename:join(Dir, atom_to_list(Mod) ++ ".beam"), Bin)
+    end.
+
+%% Load into the running VM unless no_load is given.
+maybe_load(Mod, Bin, Path, Opts) ->
+    case lists:member(no_load, Opts) of
+        true ->
+            ok;
+        false ->
+            code:purge(Mod),                              % drop old code so reloading works
+            {module, Mod} = code:load_binary(Mod, Path, Bin),
+            ok
     end.
 
 %% [{File, [{Pos, Module, Descriptor}]}]  ->  [{Pos, Message}]
