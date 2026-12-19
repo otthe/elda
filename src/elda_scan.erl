@@ -1,6 +1,28 @@
 -module(elda_scan).
 -export([scan/1]).
 
+-define(REJECTED, #{'andalso' => "use 'and' instead of 'andalso'",
+                    'orelse'  => "use 'or' instead of 'orelse'",
+                    'if'      => "'if' is not supported; use case instead",
+                    'of' => "'of' is not needed when using case expressions"}).
+
+%% your keyword -> Erlang keyword
+-define(KEYWORDS, #{'and' => 'andalso',
+                    'or'  => 'orelse'}).
+%% words that erl_scan sees as plain atoms but you want as keywords, e.g. fn -> fun
+-define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
+
+rename_keywords(Toks) -> [rename(T) || T <- Toks].
+
+rename({Kw, P}) when is_map_key(Kw, ?REJECTED) ->
+    error({elda_error, P, maps:get(Kw, ?REJECTED)});    % check FIRST
+rename({Kw, P}) when is_map_key(Kw, ?KEYWORDS) ->
+    {maps:get(Kw, ?KEYWORDS), P};
+rename({atom, P, A}) when is_map_key(A, ?ATOM_KEYWORDS) ->
+    {maps:get(A, ?ATOM_KEYWORDS), P};
+rename(Tok) ->
+    Tok.
+
 % STRIP COMMENTS OUT BEFORE TOKENIZING
 strip_comments(Src) ->
     Lines = string:split(Src, "\n", all),
