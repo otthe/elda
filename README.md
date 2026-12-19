@@ -1,44 +1,59 @@
-Elda -- opionated Erlang-dialect
+Elda - Punctuation-free, opionated Erlang-dialect
+
+- No IF's
+- No records -- only maps
+- 'and' & 'or' for short-circuits -- no stricts
+- No macros (for now)
+- Easy-to-read syntax
+
 =====
 
-Erlang:
-```erlang
--module(user).
--export([register/3]).
-
-%% User registration
-register(Name, Age, Email)
-  when is_binary(Name) andalso
-       is_integer(Age) andalso
-       Age >= 18 andalso
-       is_binary(Email) ->
-    io:format(<<"Saving...">>, []),
-    save(Name, Age, Email).
-```
-
-Elda:
+Syntax:
 ```elixir
-module user
+module real
 
-# User registration
-pub register(Name, Age, Email)
-    when is_binary(Name)
-    and is_integer(Age)
-    and Age >= 18
-    and is_binary(Email) ->
-        io:format("Saving...", [])
-        save(Name, Age, Email).
+can_login(Age, Name)
+    when is_binary(Name) and Age >= 18 ->
+        "You are logged in!"
+can_login(_, _) ->
+    "Sorry you cant log in..."
 
-check(Val) ->
-    case Val
-        0 -> zero
-        1 -> one
-        _ -> something
-    end.
+pub main() ->
+    can_login(18, <<"Hello!">>)
 
-n2a(0) -> zero
-n2a(1) -> one
-n2a(_) -> something.
+pub block() ->
+    begin
+        X = 2
+        Y = 3
+        X * Y
+    end
+
+sum(X, Y) -> X + Y
+
+pub what_if(X) ->
+    case X
+        0 -> nothing
+        1 -> something
+        2 ->
+            begin
+                Y = 7
+                Z = 19
+                sum(Y, Z)
+            end
+        _ -> everything
+    end
+
+pub start() ->
+    Pid = spawn(real, worker, ["Hello"])
+    io:format("Started worker: ~p~n", [Pid])
+
+worker(Message) ->
+    io:format("Worker received: ~s~n", [Message])
+
+pub list_test() ->
+   lists:foreach(
+        fun(X) -> io:format("~w~n",[X]) end
+        [1,2,3,4])
 
 ```
 
