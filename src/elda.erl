@@ -5,7 +5,8 @@ compile(Path) ->
     case file:read_file(Path) of
         {ok, Bin} ->
             io:format("========ELDA================~n", []),
-            elda_scan:scan(unicode:characters_to_list(Bin));
+            Result = elda_scan:scan(unicode:characters_to_list(Bin)),
+            io:format("~p~n", [Result]);
             % Src = strip_comments(unicode:characters_to_list(Bin)),
             % io:format("========ELDA================~n", []),
             % {ok, Tokens, _EndLoc} = erl_scan:string(Src, {1,1}),

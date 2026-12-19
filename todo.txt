@@ -1,3 +1,4 @@
 -binary format <<"">>
 -support ++ operator
 -operators one by one, design precedence from the begingging
+-replace ?MODULE macro --> module_name()

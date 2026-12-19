@@ -48,3 +48,14 @@ check(Val) ->
 n2a(0) -> zero
 n2a(1) -> one
 n2a(_) -> something.
+
+integer_division() ->
+    2 // 3.
+
+new_remainder() ->
+    2 % 3.
+
+# what_the_if() ->
+#    if 1 =:= 2; 1 =:= 1 ->
+#        works
+#    end.

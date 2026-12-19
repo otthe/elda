@@ -4,20 +4,30 @@
 -define(REJECTED, #{'andalso' => "use 'and' instead of 'andalso'",
                     'orelse'  => "use 'or' instead of 'orelse'",
                     'if'      => "'if' is not supported; use case instead",
-                    'of' => "'of' is not needed when using case expressions"}).
+                    'of' => "'of' is not needed when using case expressions",
+                    'div' => "use '//' instead of 'div' for integer division",
+                    'rem' => "use '%' instead of 'rem' for remainder "}).
 
-%% your keyword -> Erlang keyword
+%% Elda keyword -> Erlang keyword
 -define(KEYWORDS, #{'and' => 'andalso',
-                    'or'  => 'orelse'}).
+                    'or'  => 'orelse',
+                    '//' => 'div',
+                    '%' => 'rem'}).
 %% words that erl_scan sees as plain atoms but you want as keywords, e.g. fn -> fun
 -define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
 
-rename_keywords(Toks) -> [rename(T) || T <- Toks].
+% rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)];
+% rename_keywords(Toks) -> [rename(T) || T <- Toks].
+
+rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)];
+rename_keywords([Tok | T])                -> [rename(Tok) | rename_keywords(T)];
+rename_keywords([])                       -> [].
 
 rename({Kw, P}) when is_map_key(Kw, ?REJECTED) ->
     error({elda_error, P, maps:get(Kw, ?REJECTED)});    % check FIRST
 rename({Kw, P}) when is_map_key(Kw, ?KEYWORDS) ->
     {maps:get(Kw, ?KEYWORDS), P};
+rename({'?', P}) -> {'rem', P}; % we replace new rem syntax (%) with '?' which so its not considered comment
 rename({atom, P, A}) when is_map_key(A, ?ATOM_KEYWORDS) ->
     {maps:get(A, ?ATOM_KEYWORDS), P};
 rename(Tok) ->
@@ -37,6 +47,8 @@ strip_line([$' | T], quote,  Acc) -> strip_line(T, normal, [$' | Acc]);
 strip_line([$$, C | T], normal, Acc) -> strip_line(T, normal, [C, $$ | Acc]); % $# char literal
 strip_line([$#, ${ | T], normal, Acc) -> strip_line(T, normal, [${, $# | Acc]); % keep maps #{
 strip_line([$# | _], normal, Acc) -> lists:reverse(Acc);                       % comment: drop rest
+strip_line([$? | _], normal, _Acc) -> error({elda_error, 1, "unexpected '?'"}); % todo: make sure this is correct
+strip_line([$% | T], normal, Acc) -> strip_line(T, normal, [$? | Acc]);  % % → ?  (same width)
 strip_line([C | T], S, Acc) -> strip_line(T, S, [C | Acc]).
 
 % BUILD MODULE TOKENS FROM THE "module mod_name" SYNTAX
@@ -120,7 +132,8 @@ scan(Raw) ->
     {ok, Tokens, _EndLoc} = erl_scan:string(Src, {1,1}),
     {ModToks, Tokens2} = build_module(Tokens),
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
-    {ok, ModToks ++ ExportToks ++ Tokens3, PubMap}.
+    Tokens4 = rename_keywords(Tokens3),
+    {ok, ModToks ++ ExportToks ++ Tokens4, PubMap}.
 
 % read_erl_file(FileName) ->
 %     {ok, Bin} = file:read_file(FileName),
