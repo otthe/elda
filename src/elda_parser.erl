@@ -37,9 +37,9 @@ build_body(Functions) ->
 
 build_body([], Acc) ->
     lists:reverse(Acc);
-build_body([{_, {function, Line, Name, Arity, _}=Function} | T], Acc) ->
+build_body([{_, {function, _Line, _Name, _Arity, _}=Function} | T], Acc) ->
     build_body(T, [Function | Acc]);
-build_body([H | T], Acc) ->
+build_body(_, _) ->
     error(unrecognized_function).
 
 parse_program(Tokens) ->
@@ -77,7 +77,6 @@ parse_args(Tokens, Acc) ->
         [Token | _]    -> error({parse_error, line(Token), expected_comma_or_paren})
     end.
 
-
 parse_expr([{string, Line, Items} | T]) ->
     {{string, Line, Items}, T};
 parse_expr([{Type, _, _} = Token | T])
@@ -113,7 +112,7 @@ parse_function([{atom, Line, FunctionName}, {'(', _} | T]) ->
     Rest4 = expect('.', Rest3),
     Clause = {clause, Line, Args, [], [Body]},
     {{function, Line, FunctionName, length(Args), [Clause]}, Rest4};
-parse_function([H | T]) ->
+parse_function([_ | T]) ->
     {something, T}.
 
 parse(Tokens) ->
