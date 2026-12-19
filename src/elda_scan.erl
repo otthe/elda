@@ -8,11 +8,17 @@
                     'if'      => "'if' is not supported; use case instead",
                     'of'      => "'of' is not needed; put case clauses on the next line",
                     'div'     => "use '//' instead of 'div' for integer division",
-                    'rem'     => "use '%' instead of 'rem' for remainder"}).
+                    'rem'     => "use '%' instead of 'rem' for remainder",
+                    '=:=' => "use '==' instead of '=:='",
+                    '=/=' => "use '!=' instead of '=/='",
+                    '/='  => "use '!=' instead of '/='",
+                    '=<'  => "use '<=' instead of '=<'"}).
 
 %% Elda keyword -> Erlang keyword
 -define(KEYWORDS, #{'and' => 'andalso',
-                    'or'  => 'orelse'}).
+                    'or'  => 'orelse',
+                    '==' => '=:=',
+                    '<=' => '=<'}).
 
 %% words that erl_scan sees as plain atoms but you want as keywords, e.g. fn -> fun
 % -define(ATOM_KEYWORDS, #{'fn' => 'fun'}).
@@ -21,9 +27,6 @@
 %% =================================================
 %% PUBLIC ENTRY
 %% =================================================
-%% Pipeline:
-%%   strip_comments -> erl_scan -> rename_keywords -> insert_of
-%%   -> build_module -> build_exports -> layout
 scan(Raw) ->
     Src = strip_comments(Raw),
     {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
@@ -69,7 +72,11 @@ strip_line([C | T], S, Acc, N) -> strip_line(T, S, [C | Acc], N).
 %% =================================================
 %% RENAME KEYWORDS AND THROW ERROR FOR REJECTED STUFF
 %% =================================================
-rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)];
+rename_keywords([{'/', P}, {'/', _} | T]) -> [{'div', P} | rename_keywords(T)]; % integer division
+rename_keywords([{'!', {L, C} = P}, {'=', {L, C2}} | T]) when C2 =:= C + 1 -> %not equal (strict)
+    [{'=/=', P} | rename_keywords(T)];
+rename_keywords([{'>>', _} = A, {'<=', _} = B | T]) ->
+    [A, B | rename_keywords(T)];  % binary generator, not comparison
 rename_keywords([Tok | T])                -> [rename(Tok) | rename_keywords(T)];
 rename_keywords([])                       -> [].
 

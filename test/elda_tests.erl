@@ -223,3 +223,27 @@ multiline_args_test() ->
     ?assertEqual([a, b, c], mla:items()),
     ?assertEqual(#{id => x, start => {m, f, []}}, mla:spec()),
     ?assertEqual([1, 2, 3], mla:mixed()).
+
+
+%% new comparisons
+comparison_ops_test() ->
+    Src = "module cmp\n"
+          "pub eq(A, B) -> A == B\n"
+          "pub ne(A, B) -> A != B\n"
+          "pub le(A, B) -> A <= B\n"
+          "pub bits(Bin) -> [X || <<X>> <= Bin]\n"
+          "pub send(Pid) -> Pid ! hello\n",
+    ?assertMatch({ok, cmp, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual(true,  cmp:eq(1, 1)),
+    ?assertEqual(false, cmp:eq(1, 1.0)),          % exact, unlike Erlang's ==
+    ?assertEqual(true,  cmp:ne(1, 1.0)),
+    ?assertEqual(true,  cmp:le(2, 2)),
+    ?assertEqual(false, cmp:le(3, 2)),
+    ?assertEqual([1, 2], cmp:bits(<<1, 2>>)),     % <= still a generator after >>
+    ?assertEqual(hello, cmp:send(self())).
+
+comparison_rejected_test_() ->
+    [?_assertMatch([{_, "use '==' instead of '=:='"}], err("module m\npub f(A, B) -> A =:= B\n")),
+     ?_assertMatch([{_, "use '!=' instead of '=/='"}], err("module m\npub f(A, B) -> A =/= B\n")),
+     ?_assertMatch([{_, "use '!=' instead of '/='"}],  err("module m\npub f(A, B) -> A /= B\n")),
+     ?_assertMatch([{_, "use '<=' instead of '=<'"}],  err("module m\npub f(A, B) -> A =< B\n"))].
