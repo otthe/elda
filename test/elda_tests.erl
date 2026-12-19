@@ -247,3 +247,21 @@ comparison_rejected_test_() ->
      ?_assertMatch([{_, "use '!=' instead of '=/='"}], err("module m\npub f(A, B) -> A =/= B\n")),
      ?_assertMatch([{_, "use '!=' instead of '/='"}],  err("module m\npub f(A, B) -> A /= B\n")),
      ?_assertMatch([{_, "use '<=' instead of '=<'"}],  err("module m\npub f(A, B) -> A =< B\n"))].
+
+macros_test() ->
+    Src = "module mac\n"
+          "pub info() -> {?MODULE, ?MODULE_STRING, ?LINE}\n"
+          "pub fn_info(A, B) -> {?FUNCTION_NAME, ?FUNCTION_ARITY, A % B}\n"
+          "pub in_fun() -> (fun() -> ?FUNCTION_NAME end)()\n"
+          "pub file() -> ?FILE\n"
+          "pub q() -> $?\n",
+    ?assertMatch({ok, mac, _}, elda:compile_string(Src, "my/mac.elda")),
+    ?assertEqual({mac, "mac", 2}, mac:info()),
+    ?assertEqual({fn_info, 2, 1}, mac:fn_info(7, 3)),   % % still means rem
+    ?assertEqual(in_fun, mac:in_fun()),
+    ?assertEqual("my/mac.elda", mac:file()),
+    ?assertEqual($?, mac:q()).
+
+unknown_macro_test() ->
+    ?assertMatch([{{2, 12}, "unknown macro '?FOO'; only built-in macros are supported"}],
+                 err("module m\npub f() -> ?FOO\n")).

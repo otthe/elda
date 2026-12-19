@@ -14,10 +14,10 @@ Syntax:
 module real
 
 integer_division(X, Y) ->
-  X // Y
+    X // Y
 
 remainder(X, Y) ->
-  X % Y
+    X % Y
 
 can_login(Age, Name)
     when is_binary(Name) and Age >= 18 ->

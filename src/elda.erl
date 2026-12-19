@@ -36,7 +36,7 @@ compile_string(Src, Path) ->
 
 compile_string(Src, Path, Opts) ->
     try
-        {ok, Tokens, _PubMap} = elda_scan:scan(Src),
+        {ok, Tokens, _PubMap} = elda_scan:scan(Src, Path),
         Forms = parse_forms(split_forms(Tokens)),
         compile_forms(Forms, Path, Opts)
     catch

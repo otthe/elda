@@ -1,5 +1,8 @@
 -module(elda_scan).
--export([scan/1]).
+-export([scan/1, scan/2]).
+
+-define(BUILTIN_MACROS, ["MODULE", "MODULE_STRING", "FILE", "LINE",
+                         "FUNCTION_NAME", "FUNCTION_ARITY", "MACHINE", "OTP_RELEASE"]).
 
 -define(TOK_LINE(T), element(1, element(2, T))).
 
@@ -27,14 +30,32 @@
 %% =================================================
 %% PUBLIC ENTRY
 %% =================================================
-scan(Raw) ->
+
+scan(Raw) -> scan(Raw, "").
+
+scan(Raw, File) ->
     Src = strip_comments(Raw),
-    {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
-    Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),   % rename FIRST, then insert 'of'
+    Tokens0 = case erl_scan:string(Src, {1,1}) of
+                  {ok, Toks, _EndLoc} -> Toks;
+                  {error, {Pos, Mod, Desc}, _} ->
+                      error({elda_error, Pos, lists:flatten(Mod:format_error(Desc))})
+              end,
+    Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),
     {ModToks, Tokens2} = build_module(Tokens1),
+    {atom, _, ModName} = lists:nth(4, ModToks),          % -module ( NAME ) .
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
-    Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
-    {ok, ModToks ++ ExportToks ++ Tokens4, PubMap}.
+    Tokens4 = layout(Tokens3),
+    Tokens5 = expand_macros(Tokens4, #{module => ModName, file => File}),
+    {ok, ModToks ++ ExportToks ++ Tokens5, PubMap}.
+
+% scan(Raw) ->
+%     Src = strip_comments(Raw),
+%     {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
+%     Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),   % rename FIRST, then insert 'of'
+%     {ModToks, Tokens2} = build_module(Tokens1),
+%     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
+%     Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
+%     {ok, ModToks ++ ExportToks ++ Tokens4, PubMap}.
 
 %% =================================================
 %% STRIP COMMENTS OUT BEFORE TOKENIZING
@@ -64,10 +85,21 @@ strip_line([$#, C | _], normal, Acc, _N)
     lists:reverse(Acc);                                          % comment: "# ...", "###"
 strip_line([$# | T], normal, Acc, N) ->
     strip_line(T, normal, [$# | Acc], N);                        % #person etc: let reject_records report it
-strip_line([$? | _], normal, Acc, N) ->
-    error({elda_error, {N, length(Acc) + 1}, "unexpected '?'"});
+%strip_line([$? | _], normal, Acc, N) ->
+    %error({elda_error, {N, length(Acc) + 1}, "unexpected '?'"});
+strip_line([$? | T], normal, Acc, N) ->
+    Name = lists:takewhile(fun is_ident_char/1, T),
+    case lists:member(Name, ?BUILTIN_MACROS) of
+        true  -> strip_line(T, normal, [$_ | Acc], N);       % ?MODULE -> _MODULE (same width)
+        false -> error({elda_error, {N, length(Acc) + 1},
+                        "unknown macro '?" ++ Name ++ "'; only built-in macros are supported"})
+    end;
 strip_line([$% | T], normal, Acc, N) -> strip_line(T, normal, [$? | Acc], N);        % % -> ? (same width)
 strip_line([C | T], S, Acc, N) -> strip_line(T, S, [C | Acc], N).
+
+is_ident_char(C) ->
+    (C >= $a andalso C =< $z) orelse (C >= $A andalso C =< $Z) orelse
+    (C >= $0 andalso C =< $9) orelse C =:= $_.
 
 %% =================================================
 %% RENAME KEYWORDS AND THROW ERROR FOR REJECTED STUFF
@@ -329,13 +361,6 @@ header_name([{atom, P, Name}, {'(', _} | ArgToks] = Line, Rest) ->
     end;
 header_name(_, _) -> none.
 
-% header_name([{atom, _, Name}, {'(', _} | _] = Line, Rest) ->
-%     case has_arrow_ahead(Line, Rest) of
-%         true  -> {ok, Name};
-%         false -> none
-%     end;
-% header_name(_, _) -> none.
-
 %% Scan from the start of Line, following continuation lines,
 %% for a '->' at depth 0.
 has_arrow_ahead(Line, Rest) -> arrow_scan(Line, Rest, 0, none).
@@ -403,3 +428,35 @@ close_last(Toks) ->
         {dot, _} -> Toks;
         Last     -> Toks ++ [{dot, element(2, Last)}]
     end.
+
+%% =================================================
+%% EXPAND BUILT-IN MACROS
+%% =================================================
+%% Ctx = #{module := atom(), file := string()}
+%% Fun = start (at the beginning of a form) | {Name, Arity}
+expand_macros(Toks, Ctx) -> expand_macros(Toks, Ctx, start).
+
+expand_macros([], _Ctx, _Fun) ->
+    [];
+expand_macros([{atom, P, Name}, {'(', _} | Args] = Toks, Ctx, start) ->
+    expand_macros(Toks, Ctx, {Name, count_args(Args, P)});   % header of a new function
+expand_macros([{dot, _} = D | T], Ctx, _Fun) ->
+    [D | expand_macros(T, Ctx, start)];
+expand_macros([{var, P, V} = Tok | T], Ctx, Fun) ->
+    case macro_value(V, P, Ctx, Fun) of
+        none -> [Tok | expand_macros(T, Ctx, Fun)];
+        New  -> [New | expand_macros(T, Ctx, Fun)]
+    end;
+expand_macros([Tok | T], Ctx, Fun) ->
+    [Tok | expand_macros(T, Ctx, Fun)].
+
+macro_value('_MODULE', P, #{module := M}, _)        -> {atom, P, M};
+macro_value('_MODULE_STRING', P, #{module := M}, _) -> {string, P, atom_to_list(M)};
+macro_value('_FILE', P, #{file := F}, _)            -> {string, P, F};
+macro_value('_LINE', {L, _} = P, _, _)              -> {integer, P, L};
+macro_value('_FUNCTION_NAME', P, _, {N, _})         -> {atom, P, N};
+macro_value('_FUNCTION_ARITY', P, _, {_, A})        -> {integer, P, A};
+macro_value('_MACHINE', P, _, _)                    -> {atom, P, 'BEAM'};
+macro_value('_OTP_RELEASE', P, _, _)                ->
+    {integer, P, list_to_integer(erlang:system_info(otp_release))};
+macro_value(_, _, _, _)                             -> none.
