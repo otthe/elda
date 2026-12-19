@@ -1,0 +1,25 @@
+module counter
+behaviour gen_server
+
+pub start() ->
+    gen_server:start({local, counter}, counter, 0, [])
+
+pub stop() ->
+    gen_server:stop(counter)
+
+pub increment() ->
+    gen_server:call(counter, increment)
+
+pub value() ->
+    gen_server:call(counter, value)
+
+pub init(N) ->
+    {ok, N}
+
+pub handle_call(increment, _From, N) ->
+    {reply, ok, N + 1}
+handle_call(value, _From, N) ->
+    {reply, N, N}
+
+pub handle_cast(_Msg, N) ->
+    {noreply, N}

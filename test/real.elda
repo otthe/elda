@@ -30,3 +30,11 @@ pub what_if(X) ->
             end
         _ -> everything
     end
+
+pub start() ->
+    Pid = spawn(real, worker, ["Hello"])
+    io:format("Started worker: ~p~n", [Pid])
+
+worker(Message) ->
+    io:format("Worker received: ~s~n", [Message])
+    {ok, Message}

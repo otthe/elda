@@ -26,7 +26,7 @@
 scan(Raw) ->
     Src = strip_comments(Raw),
     {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
-    Tokens1 = reject_guard_punct(insert_of(rename_keywords(Tokens0))),   % rename FIRST, then insert 'of'
+    Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),   % rename FIRST, then insert 'of'
     {ModToks, Tokens2} = build_module(Tokens1),
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
     Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
@@ -49,8 +49,17 @@ strip_line([$" | T], str,    Acc, N) -> strip_line(T, normal, [$" | Acc], N);
 strip_line([$' | T], normal, Acc, N) -> strip_line(T, quote,  [$' | Acc], N);
 strip_line([$' | T], quote,  Acc, N) -> strip_line(T, normal, [$' | Acc], N);
 strip_line([$$, C | T], normal, Acc, N) -> strip_line(T, normal, [C, $$ | Acc], N);   % $# char literal
-strip_line([$#, ${ | T], normal, Acc, N) -> strip_line(T, normal, [${, $# | Acc], N); % keep maps #{
-strip_line([$# | _], normal, Acc, _N) -> lists:reverse(Acc);                         % comment: drop rest
+% strip_line([$#, ${ | T], normal, Acc, N) -> strip_line(T, normal, [${, $# | Acc], N); % keep maps #{
+% strip_line([$# | _], normal, Acc, _N) -> lists:reverse(Acc);                         % comment: drop rest
+strip_line([$#, ${ | T], normal, Acc, N) ->
+    strip_line(T, normal, [${, $# | Acc], N);                   % map: #{
+strip_line([$#], normal, Acc, _N) ->
+    lists:reverse(Acc);                                          % lone # at end of line
+strip_line([$#, C | _], normal, Acc, _N)
+  when C =:= $\s; C =:= $\t; C =:= $#; C =:= $\r ->
+    lists:reverse(Acc);                                          % comment: "# ...", "###"
+strip_line([$# | T], normal, Acc, N) ->
+    strip_line(T, normal, [$# | Acc], N);                        % #person etc: let reject_records report it
 strip_line([$? | _], normal, Acc, N) ->
     error({elda_error, {N, length(Acc) + 1}, "unexpected '?'"});
 strip_line([$% | T], normal, Acc, N) -> strip_line(T, normal, [$? | Acc], N);        % % -> ? (same width)
@@ -87,6 +96,18 @@ guard([{',', P} | _], 0) -> error({elda_error, P, "use 'and' instead of ',' in g
 guard([{';', P} | _], 0) -> error({elda_error, P, "use 'or' instead of ';' in guards"});
 guard([Tok | T], D) -> [Tok | guard(T, D + depth_change(Tok, T))];
 guard([], _) -> [].
+
+%% =================================================
+%% REJECT RECORDS (but keep maps: #{ and M#{ )
+%% =================================================
+reject_records([{'#', _} = H, {'{', _} = B | T]) ->
+    [H, B | reject_records(T)];                         % #{...} or M#{...}: a map, fine
+reject_records([{'#', P} | _]) ->
+    error({elda_error, P, "records are not supported; use maps instead"});
+reject_records([Tok | T]) ->
+    [Tok | reject_records(T)];
+reject_records([]) ->
+    [].
 
 %% =================================================
 %% INSERT THE 'of' THAT ELDA LEAVES OUT
@@ -147,13 +168,24 @@ depth_change({K, _}, _) when K =:= ')'; K =:= ']'; K =:= '}'; K =:= '>>'; K =:= 
 depth_change(_, _) -> 0.
 
 %% =================================================
-%% BUILD MODULE TOKENS FROM THE "module mod_name" SYNTAX
+%% BUILD MODULE + BEHAVIOUR TOKENS FROM THE FILE HEADER
+%%   module name
+%%   behaviour gen_server      (zero or more, 'behavior' also accepted)
 %% =================================================
 build_module([{atom, Pos, module}, {atom, Pos2, ModName} | T]) ->
     Mod = [{'-',Pos}, {atom,Pos,module}, {'(',Pos2}, {atom,Pos2,ModName}, {')',Pos2}, {dot,Pos2}],
-    {Mod, T};
+    {Behs, T2} = take_behaviours(T, []),
+    {Mod ++ Behs, T2};
 build_module(_) ->
     error({elda_error, {1, 1}, "file must start with 'module name'"}).
+
+take_behaviours([{atom, P, B}, {atom, P2, Name} | T], Acc)
+  when (B =:= behaviour orelse B =:= behavior),
+       element(1, P) =:= element(1, P2) ->               % both words on the same line
+    Toks = [{'-',P}, {atom,P,behaviour}, {'(',P2}, {atom,P2,Name}, {')',P2}, {dot,P2}],
+    take_behaviours(T, Acc ++ Toks);
+take_behaviours(T, Acc) ->
+    {Acc, T}.
 
 %% =================================================
 %% BUILD EXPORTS AND STORE PUB FUNCTION LOCATIONS

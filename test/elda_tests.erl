@@ -121,7 +121,9 @@ rejected_keywords_test_() ->
      ?_assertMatch([{_, "pub is only allowed on top-level functions"}],
                    err("module m\npub f(X) ->\n    case X\n        _ -> pub g() -> a\n    end\n"))].
 
-
+%%==========================================
+%% BLOCK TEST
+%%=========================================
 begin_block_test() ->
     Src = "module bb\n"
           "pub block() ->\n"
@@ -134,3 +136,52 @@ begin_block_test() ->
     ?assertMatch({ok, bb, _}, elda:compile_string(Src, "inline")),
     ?assertEqual(6,  bb:block()),
     ?assertEqual(ok, bb:after_it()).
+
+
+%% =================================================
+%% RECORDS
+%% =================================================
+records_rejected_test_() ->
+    Msg = "records are not supported; use maps instead",
+    [?_assertMatch([{{3, 5}, Msg}],
+                   err("module m\npub f() ->\n    #person{name = 1}\n")),
+     ?_assertMatch([{{2, 14}, Msg}],
+                   err("module m\npub f(X) -> X#person.name\n"))].
+
+maps_still_work_test() ->
+    Src = "module mp\n"
+          "pub new() -> #{a => 1}\n"
+          "pub update(M) -> M#{a := 2}\n",
+    ?assertMatch({ok, mp, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual(#{a => 2}, mp:update(mp:new())).
+
+%% =================================================
+%% BEHAVIOURS
+%% =================================================
+counter_test_() ->
+    {setup,
+     fun() -> load("counter.elda"), {ok, _} = counter:start() end,
+     fun(_) -> counter:stop() end,
+     fun(_) ->
+         [?_assertEqual(0, counter:value()),
+          ?_assertEqual(ok, counter:increment()),
+          ?_assertEqual(1, counter:value())]
+     end}.
+
+behaviour_attribute_test() ->
+    load("counter.elda"),
+    ?assert(lists:member({behaviour, [gen_server]}, counter:module_info(attributes))).
+
+behavior_spelling_test() ->
+    Src = "module sp\nbehavior gen_server\n"
+          "pub init(_) -> {ok, s}\n"
+          "pub handle_call(_, _, S) -> {reply, ok, S}\n"
+          "pub handle_cast(_, S) -> {noreply, S}\n",
+    ?assertMatch({ok, sp, []}, elda:compile_string(Src, "inline")).
+
+missing_callback_warns_test() ->
+    Src = "module mc\nbehaviour gen_server\n"
+          "pub handle_call(_, _, S) -> {reply, ok, S}\n"
+          "pub handle_cast(_, S) -> {noreply, S}\n",
+    {ok, mc, Warnings} = elda:compile_string(Src, "inline"),
+    ?assert(lists:any(fun({_, W}) -> string:find(W, "init/1") =/= nomatch end, Warnings)).
