@@ -3,6 +3,7 @@
 - No IF's
 - No records -- only maps
 - 'and' & 'or' for short-circuits -- no stricts
+- 'div' and 'rem' replaced with '//' and '%'
 - No macros (for now)
 - Easy-to-read syntax
 
