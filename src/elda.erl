@@ -16,7 +16,11 @@ scan_file(Path) ->
             io:format("~p~n", [Tokens]),
             io:format("~p~n", [ab_form("test/mod_sub.erl")]),
             Forms = elda_parser:parse(Tokens),
-            elda_compiler:compile(Forms);
+            elda_compiler:compile(Forms),
+            io:format("-------------~n", []),
+            % {1,1} line and column
+            ErlScan = erl_scan:string(unicode:characters_to_list(Bin), {1,1}),
+            io:format("~p~n", [ErlScan]);
         {error, Reason} ->
             {error, {Path, file:format_error(Reason)}}
     end.

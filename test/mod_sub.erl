@@ -15,6 +15,12 @@ list_add() ->
     B = [4,5,6],
     [A ++ B].
 
+random_func(A) ->
+    case A of
+        1 -> ok;
+        _ -> "hello"
+    end.
+
 %% one line comment!
 
 % pub main(HelloVar) ->
