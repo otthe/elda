@@ -1,0 +1,28 @@
+module guard_ok
+
+# and / or in function guards
+pub range(X) when is_integer(X) and X > 0 and X < 10 -> small
+range(X) when is_integer(X) or is_float(X) -> number
+range(_) -> other
+
+# commas inside calls in a guard must survive (depth > 0)
+pub has_key(K, M) when is_map(M) and is_map_key(K, M) -> yes
+has_key(_, _) -> no
+
+# commas inside tuples/element() in a guard
+pub first_ok(T) when is_tuple(T) and element(1, T) =:= ok -> true
+first_ok(_) -> false
+
+# guard in a case clause
+pub sign(X) ->
+    case X
+        N when N > 0 -> pos
+        N when N < 0 or N == 0 -> nonpos
+    end
+
+# guard in a fun, plus normal body commas after it
+pub evens(L) ->
+    lists:filter(fn(X) when is_integer(X) and X % 2 == 0 -> true
+                   (_) -> false
+                 end, L)
+

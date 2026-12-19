@@ -26,7 +26,7 @@
 scan(Raw) ->
     Src = strip_comments(Raw),
     {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
-    Tokens1 = insert_of(rename_keywords(Tokens0)),   % rename FIRST, then insert 'of'
+    Tokens1 = reject_guard_punct(insert_of(rename_keywords(Tokens0))),   % rename FIRST, then insert 'of'
     {ModToks, Tokens2} = build_module(Tokens1),
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
     Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
@@ -73,6 +73,20 @@ rename({atom, P, A}) when is_map_key(A, ?ATOM_KEYWORDS) ->
     {maps:get(A, ?ATOM_KEYWORDS), P};
 rename(Tok) ->
     Tok.
+
+%% =================================================
+%% REJECT PUNCTUATIONS IN GUARDS
+%% =================================================
+reject_guard_punct([{'when', _} = W | T]) ->
+    [W | guard(T, 0)];
+reject_guard_punct([Tok | T]) -> [Tok | reject_guard_punct(T)];
+reject_guard_punct([]) -> [].
+
+guard([{'->', _} | _] = T, 0) -> reject_guard_punct(T);
+guard([{',', P} | _], 0) -> error({elda_error, P, "use 'and' instead of ',' in guards"});
+guard([{';', P} | _], 0) -> error({elda_error, P, "use 'or' instead of ';' in guards"});
+guard([Tok | T], D) -> [Tok | guard(T, D + depth_change(Tok, T))];
+guard([], _) -> [].
 
 %% =================================================
 %% INSERT THE 'of' THAT ELDA LEAVES OUT

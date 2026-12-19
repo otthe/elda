@@ -17,3 +17,20 @@ diffs:
 - no of needed, clauses start on new line
 - div and rem are renamed to // and %
 - comments are '#' instead of '%'
+
+
+
+
+
+
+
+expected results for guard_ok.elda:
+--------------------------------------
+
+guard_ok:range(5).              %% small
+guard_ok:range(50).             %% number
+guard_ok:range(a).              %% other
+guard_ok:has_key(a, #{a => 1}). %% yes
+guard_ok:first_ok({ok, 1}).     %% true
+guard_ok:sign(-3).              %% nonpos
+guard_ok:evens([1,2,3,4]).      %% [2,4]
