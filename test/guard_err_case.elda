@@ -1,0 +1,7 @@
+module guard_err_case
+
+pub foo(X) ->
+    case X
+        N when N > 0, N < 10 -> small
+        _ -> other
+    end

@@ -1,0 +1,4 @@
+module guard_err_fun
+
+pub foo() ->
+    fn(X) when X > 0, X < 10 -> X end

@@ -1,0 +1,3 @@
+module guard_err_semi
+
+pub foo(X) when is_integer(X); is_float(X) -> ok
