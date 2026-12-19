@@ -185,6 +185,7 @@ missing_callback_warns_test() ->
           "pub handle_cast(_, S) -> {noreply, S}\n",
     {ok, mc, Warnings} = elda:compile_string(Src, "inline"),
     ?assert(lists:any(fun({_, W}) -> string:find(W, "init/1") =/= nomatch end, Warnings)).
+
 %% ==========================================================
 %% arity test
 %% ==========================================================
@@ -195,3 +196,30 @@ same_name_different_arity_test() ->
     ?assertMatch({ok, ar, _}, elda:compile_string(Src, "inline")),
     ?assertEqual(1, ar:f(1)),
     ?assertEqual(3, ar:f(1, 2)).
+
+
+multiline_args_test() ->
+    Src = "module mla\n"
+          "pub sum_list() ->\n"
+          "    lists:foldl(\n"
+          "        fn(X, Acc) -> X + Acc end\n"
+          "        0\n"
+          "        [1, 2, 3])\n"
+          "pub items() ->\n"
+          "    [\n"
+          "        a\n"
+          "        b\n"
+          "        c\n"
+          "    ]\n"
+          "pub spec() ->\n"
+          "    #{id => x\n"
+          "      start => {m, f, []}}\n"
+          "pub mixed() ->\n"
+          "    [1,\n"
+          "     2\n"
+          "     3]\n",
+    ?assertMatch({ok, mla, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual(6, mla:sum_list()),
+    ?assertEqual([a, b, c], mla:items()),
+    ?assertEqual(#{id => x, start => {m, f, []}}, mla:spec()),
+    ?assertEqual([1, 2, 3], mla:mixed()).

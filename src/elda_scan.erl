@@ -291,7 +291,12 @@ separator(Prev, [Next | _] = Line, Rest, Stack, Fun) ->
              end,
     Fun2 = case Header of {ok, Name} -> Name; none -> Fun end,
     Sep = case Stack of
-              [bracket | _] -> [];
+              %[bracket | _] -> [];
+            [bracket | _] ->
+                  case prev_continues(Prev) orelse next_continues(Next) of
+                      true  -> [];
+                      false -> [{',', P}]           % new line inside brackets = next item
+                  end;
               _ ->
                   Continues = prev_continues(Prev) orelse next_continues(Next),
                   if
