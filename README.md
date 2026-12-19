@@ -1,4 +1,4 @@
-Elda - Punctuation-free, opionated Erlang-dialect
+# Elda - Punctuation-free, opionated Erlang-dialect
 
 - No IF's
 - No records -- only maps
@@ -11,6 +11,12 @@ Elda - Punctuation-free, opionated Erlang-dialect
 Syntax:
 ```elixir
 module real
+
+integer_division(X, Y) ->
+  X // Y
+
+remainder(X, Y) ->
+  X % Y
 
 can_login(Age, Name)
     when is_binary(Name) and Age >= 18 ->
@@ -28,7 +34,7 @@ pub block() ->
         X * Y
     end
 
-sum(X, Y) -> X + Y
+# <-- comments must have one whitespace! 
 
 pub what_if(X) ->
     case X
