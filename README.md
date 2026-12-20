@@ -1,9 +1,10 @@
-# Elda
+# Elda - Erlang for everyone!
 
-Elda is an Erlang dialect, that tries to preserve the essence of Erlang while making the syntax more approachable for newcomers. 
-Elda and Erlang code can call each other freely and use all of OTP
+Elda is a language front-end to the Erlang compiler: the essence of Erlang,
+with a more approachable syntax and a developer-friendly toolchain. Elda and
+Erlang code can call each other freely and use all of OTP.
 
-> **Status: preview.** The language may still change between releases.
+> **Status: experiment.** The language may still change between releases.
 > Feedback is very welcome.
 
 ## At a glance
