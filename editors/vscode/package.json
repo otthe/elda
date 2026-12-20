@@ -1,0 +1,43 @@
+{
+  "name": "elda",
+  "displayName": "Elda",
+  "description": "Syntax highlighting, snippets and editing support for the Elda language",
+  "version": "0.1.0",
+  "publisher": "otthe",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/otthe/elda"
+  },
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": ["elda", "erlang", "beam", "otp"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "elda",
+        "aliases": ["Elda", "elda"],
+        "extensions": [".elda"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "elda",
+        "scopeName": "source.elda",
+        "path": "./syntaxes/elda.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "elda",
+        "path": "./snippets/elda.json"
+      }
+    ]
+  }
+}

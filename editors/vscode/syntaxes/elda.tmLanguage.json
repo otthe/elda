@@ -1,0 +1,376 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Elda",
+  "scopeName": "source.elda",
+  "fileTypes": [
+    "elda"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#header"
+    },
+    {
+      "include": "#function-definition"
+    },
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "name": "comment.line.number-sign.elda",
+          "match": "(#)(?=[\\s#]|$).*$",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.comment.elda"
+            }
+          }
+        }
+      ]
+    },
+    "header": {
+      "patterns": [
+        {
+          "match": "^\\s*(module)\\s+((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.module.elda"
+            },
+            "2": {
+              "name": "entity.name.type.module.elda"
+            }
+          }
+        },
+        {
+          "match": "^\\s*(behaviour|behavior)\\s+((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.behaviour.elda"
+            },
+            "2": {
+              "name": "entity.name.type.behaviour.elda"
+            }
+          }
+        }
+      ]
+    },
+    "function-definition": {
+      "patterns": [
+        {
+          "match": "^(?:(pub)\\s+)?((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.pub.elda"
+            },
+            "2": {
+              "name": "entity.name.function.elda"
+            }
+          }
+        }
+      ]
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#character"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#macro"
+        },
+        {
+          "include": "#map-or-record"
+        },
+        {
+          "include": "#fun-reference"
+        },
+        {
+          "include": "#rejected-keyword"
+        },
+        {
+          "include": "#keyword"
+        },
+        {
+          "include": "#remote-call"
+        },
+        {
+          "include": "#builtin-call"
+        },
+        {
+          "include": "#local-call"
+        },
+        {
+          "include": "#boolean"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "include": "#atom"
+        },
+        {
+          "include": "#binary-brackets"
+        },
+        {
+          "include": "#rejected-operator"
+        },
+        {
+          "include": "#operator"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "string": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.elda",
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.elda"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.elda"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#escape"
+            },
+            {
+              "name": "constant.character.format.placeholder.elda",
+              "match": "~[-0-9.*]*[tlk]*[a-zA-Z~#+]"
+            }
+          ]
+        }
+      ]
+    },
+    "escape": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.elda",
+          "match": "\\\\(?:[0-7]{1,3}|x\\{[0-9a-fA-F]+\\}|x[0-9a-fA-F]{2}|\\^.|.)"
+        }
+      ]
+    },
+    "character": {
+      "patterns": [
+        {
+          "name": "constant.character.elda",
+          "match": "\\$(?:\\\\(?:[0-7]{1,3}|x\\{[0-9a-fA-F]+\\}|x[0-9a-fA-F]{2}|\\^.|.)|.)"
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.based.elda",
+          "match": "\\b\\d+#[0-9a-zA-Z]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.elda",
+          "match": "\\b\\d+\\.\\d+(?:[eE][-+]?\\d+)?\\b"
+        },
+        {
+          "name": "constant.numeric.integer.elda",
+          "match": "\\b\\d+\\b"
+        }
+      ]
+    },
+    "macro": {
+      "patterns": [
+        {
+          "name": "support.constant.macro.elda",
+          "match": "\\?(?:MODULE_STRING|MODULE|FILE|LINE|FUNCTION_NAME|FUNCTION_ARITY|MACHINE|OTP_RELEASE)\\b"
+        },
+        {
+          "name": "invalid.illegal.macro.elda",
+          "match": "\\?\\??[A-Za-z_]\\w*"
+        }
+      ]
+    },
+    "map-or-record": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.map.elda",
+          "match": "#(?=\\{)"
+        },
+        {
+          "name": "invalid.illegal.record.elda",
+          "match": "#[a-z][a-zA-Z0-9_@]*"
+        }
+      ]
+    },
+    "fun-reference": {
+      "patterns": [
+        {
+          "match": "\\b(fun)\\s+(?:((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))\\s*(:)\\s*)?((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))\\s*(/)\\s*(\\d+)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.fun.elda"
+            },
+            "2": {
+              "name": "entity.name.type.module.elda"
+            },
+            "3": {
+              "name": "punctuation.separator.module-function.elda"
+            },
+            "4": {
+              "name": "entity.name.function.elda"
+            },
+            "5": {
+              "name": "punctuation.separator.arity.elda"
+            },
+            "6": {
+              "name": "constant.numeric.integer.elda"
+            }
+          }
+        }
+      ]
+    },
+    "rejected-keyword": {
+      "patterns": [
+        {
+          "name": "invalid.deprecated.keyword.elda",
+          "match": "\\b(?:andalso|orelse|div|rem|of|if|cond|let)\\b"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.elda",
+          "match": "\\b(?:case|receive|after|try|catch|end|fun|when|begin|maybe|else)\\b"
+        },
+        {
+          "name": "storage.modifier.pub.elda",
+          "match": "\\bpub\\b"
+        },
+        {
+          "name": "keyword.operator.word.elda",
+          "match": "\\b(?:and|or|not|xor|band|bor|bxor|bnot|bsl|bsr)\\b"
+        }
+      ]
+    },
+    "remote-call": {
+      "patterns": [
+        {
+          "match": "((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))\\s*(:)\\s*((?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*'))(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.module.elda"
+            },
+            "2": {
+              "name": "punctuation.separator.module-function.elda"
+            },
+            "3": {
+              "name": "entity.name.function.call.elda"
+            }
+          }
+        }
+      ]
+    },
+    "builtin-call": {
+      "patterns": [
+        {
+          "name": "support.function.builtin.elda",
+          "match": "\\b(?:print|inspect|input)(?=\\s*\\()"
+        }
+      ]
+    },
+    "local-call": {
+      "patterns": [
+        {
+          "name": "entity.name.function.call.elda",
+          "match": "(?:[a-z][a-zA-Z0-9_@]*|'(?:[^'\\\\]|\\\\.)*')(?=\\s*\\()"
+        }
+      ]
+    },
+    "boolean": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.elda",
+          "match": "\\b(?:true|false)\\b"
+        }
+      ]
+    },
+    "variable": {
+      "patterns": [
+        {
+          "name": "variable.other.elda",
+          "match": "\\b[A-Z_][a-zA-Z0-9_@]*\\b"
+        }
+      ]
+    },
+    "atom": {
+      "patterns": [
+        {
+          "name": "constant.other.symbol.quoted.elda",
+          "match": "'(?:[^'\\\\]|\\\\.)*'"
+        },
+        {
+          "name": "constant.other.symbol.elda",
+          "match": "\\b[a-z][a-zA-Z0-9_@]*\\b"
+        }
+      ]
+    },
+    "rejected-operator": {
+      "patterns": [
+        {
+          "name": "invalid.deprecated.operator.elda",
+          "match": "=:=|=/=|/=|=<"
+        }
+      ]
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.elda",
+          "match": "->|<-|=>|:=|==|!=|<=|>=|\\+\\+|--|//|\\|\\||[-+*/%<>=!|]"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.binary.elda",
+          "match": "<<|>>"
+        },
+        {
+          "name": "punctuation.separator.elda",
+          "match": "[,;.:]"
+        },
+        {
+          "name": "punctuation.section.brackets.elda",
+          "match": "[(){}\\[\\]]"
+        }
+      ]
+    },
+    "binary-brackets": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.binary.elda",
+          "match": "<<|>>"
+        }
+      ]
+    }
+  }
+}
