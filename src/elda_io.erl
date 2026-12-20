@@ -1,13 +1,23 @@
 -module(elda_io).
--export([print/1, println/1, println/2, inspect/1, inspect/2]).
+-export([print/1, println/1, println/2, inspect/1, inspect/2,
+        input/1, read_int/1, read_number/1, confirm/1]).
 
-%% Printing helpers for Elda programs. Elda imports these into every
-%% module automatically, so they can be called without a prefix:
+%% Printing and input helpers for Elda programs. Elda imports these into
+%% every module automatically, so they can be called without a prefix:
 %%
-%%   println("hello")              hello
-%%   println(42)                   42
-%%   println("~p items", [3])      3 items
-%%   X = inspect(total, 2 * 21)    total: 42     (and X = 42)
+%%   println("hello")                    hello
+%%   println("~p items", [3])            3 items
+%%   X = inspect(total, 2 * 21)          total: 42      (and X = 42)
+%%   Name = input("Name: ")              reads a line, without the newline
+%%   Age  = read_int("Age: ")            asks again until it gets a whole number
+%%   ok   = case confirm("Continue?") ...  y/yes -> true, n/no -> false
+%%
+%% Input functions return eof when there is no more input (Ctrl-D, closed
+%% stdin, or no terminal at all, e.g. inside a release running as a daemon).
+
+%% =================================================
+%% OUTPUT
+%% =================================================
 
 %% Print a term without a newline. Text (printable strings and
 %% binaries) is printed as text; everything else as an Erlang term.
@@ -37,6 +47,66 @@ inspect(Term) ->
 inspect(Label, Term) ->
     io:format("~ts: ~tp~n", [label(Label), Term]),
     Term.
+
+%% =================================================
+%% INPUT
+%% =================================================
+
+%% Show Prompt and read one line. Returns the line without the trailing
+%% newline (\n or \r\n), or eof.
+-spec input(term()) -> string() | eof.
+input(Prompt) ->
+    case io:get_line(prompt(Prompt)) of
+        eof         -> eof;
+        {error, _}  -> eof;
+        Line        -> chomp(unicode:characters_to_list(Line))
+    end.
+
+%% Read a whole number. Surrounding spaces are allowed. On anything else,
+%% say so and ask again. Returns the integer, or eof.
+-spec read_int(term()) -> integer() | eof.
+read_int(Prompt) ->
+    case input(Prompt) of
+        eof -> eof;
+        Text ->
+            case string:to_integer(string:trim(Text)) of
+                {Int, []} -> Int;
+                _ ->
+                    io:put_chars("please enter a whole number\n"),
+                    read_int(Prompt)
+            end
+    end.
+
+%% Read a number: an integer (42) or a float (3.5). Asks again on
+%% invalid input. Returns the number, or eof.
+-spec read_number(term()) -> number() | eof.
+read_number(Prompt) ->
+    case input(Prompt) of
+        eof -> eof;
+        Text ->
+            case parse_number(string:trim(Text)) of
+                {ok, N} -> N;
+                error ->
+                    io:put_chars("please enter a number\n"),
+                    read_number(Prompt)
+            end
+    end.
+
+%% Ask a yes/no question. Accepts y, yes, n, no in any letter case and
+%% asks again on anything else. End of input counts as no.
+-spec confirm(term()) -> boolean().
+confirm(Prompt) ->
+    case input([prompt(Prompt), " [y/n] "]) of
+        eof -> false;
+        Text ->
+            case string:lowercase(string:trim(Text)) of
+                A when A =:= "y"; A =:= "yes" -> true;
+                A when A =:= "n"; A =:= "no"  -> false;
+                _ ->
+                    io:put_chars("please answer y or n\n"),
+                    confirm(Prompt)
+            end
+    end.
 
 %% =================================================
 %% Helpers
@@ -75,6 +145,25 @@ label(L) when is_list(L)   ->
 label(L) ->
     as_term(L).
 
+prompt(P) when is_atom(P) -> atom_to_list(P);
+prompt(P)                 -> P.
+
 with_newline(F) when is_binary(F) -> unicode:characters_to_list(F) ++ "~n";
 with_newline(F) when is_atom(F)   -> atom_to_list(F) ++ "~n";
 with_newline(F)                   -> F ++ "~n".
+
+%% Remove trailing \n and \r. (string:trim/3 treats "\r\n" as a single
+%% grapheme, so it can't simply be given "\r\n" to remove.)
+chomp(S) ->
+    lists:reverse(lists:dropwhile(fun(C) -> C =:= $\n orelse C =:= $\r end,
+                                  lists:reverse(S))).
+
+parse_number(T) ->
+    case string:to_integer(T) of
+        {I, []} -> {ok, I};
+        _ ->
+            case string:to_float(T) of
+                {F, []} -> {ok, F};
+                _       -> error
+            end
+    end.

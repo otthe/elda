@@ -4,7 +4,9 @@
 %% Functions from the runtime library that every Elda module can call
 %% without a prefix (unless it defines a function with the same name/arity).
 -define(PRELUDE, {elda_io, [{print, 1}, {println, 1}, {println, 2},
-                            {inspect, 1}, {inspect, 2}]}).
+                            {inspect, 1}, {inspect, 2},
+                            {input, 1}, {read_int, 1}, {read_number, 1},
+                            {confirm, 1}]}).
 
 %% =================================================
 %% PUBLIC API

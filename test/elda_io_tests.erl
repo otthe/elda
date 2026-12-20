@@ -23,22 +23,60 @@ inspect_test_() ->
      ?_assertEqual(42, silent(fun() -> elda_io:inspect(42) end)),
      ?_assertEqual(42, silent(fun() -> elda_io:inspect(x, 42) end))].
 
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% INPUT
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+input_test_() ->
+    [?_assertEqual({"Ada", "Name: "}, run(["Ada\n"],   fun() -> elda_io:input("Name: ") end)),
+     ?_assertEqual({"Ada", "Name: "}, run(["Ada\r\n"], fun() -> elda_io:input("Name: ") end)),
+     ?_assertEqual({"öä",  "> "},     run(["öä\n"],    fun() -> elda_io:input("> ") end)),
+     ?_assertEqual({"",    "> "},     run(["\n"],      fun() -> elda_io:input("> ") end)),
+     ?_assertEqual({eof,   "> "},     run([],          fun() -> elda_io:input("> ") end)),
+     ?_assertEqual({"x",   "name"},   run(["x\n"],     fun() -> elda_io:input(name) end))].
+
+read_int_test_() ->
+    [?_assertEqual({42, "N: "},  run([" 42 \n"], fun() -> elda_io:read_int("N: ") end)),
+     ?_assertEqual({-7, "N: "},  run(["-7\n"],   fun() -> elda_io:read_int("N: ") end)),
+     ?_assertEqual({42, "N: please enter a whole number\n"
+                        "N: please enter a whole number\n"
+                        "N: "},
+                   run(["abc\n", "12x\n", "42\n"], fun() -> elda_io:read_int("N: ") end)),
+     ?_assertEqual({eof, "N: please enter a whole number\nN: "},
+                   run(["abc\n"], fun() -> elda_io:read_int("N: ") end))].
+
+read_number_test_() ->
+    [?_assertEqual({3.5, "> "}, run(["3.5\n"], fun() -> elda_io:read_number("> ") end)),
+     ?_assertEqual({10,  "> "}, run(["10\n"],  fun() -> elda_io:read_number("> ") end)),
+     ?_assertEqual({2.0, "> please enter a number\n> "},
+                   run(["two\n", "2.0\n"], fun() -> elda_io:read_number("> ") end))].
+
+confirm_test_() ->
+    [?_assertEqual({true,  "Go? [y/n] "}, run(["y\n"],   fun() -> elda_io:confirm("Go?") end)),
+     ?_assertEqual({true,  "Go? [y/n] "}, run(["YES\n"], fun() -> elda_io:confirm("Go?") end)),
+     ?_assertEqual({false, "Go? [y/n] "}, run(["n\n"],   fun() -> elda_io:confirm("Go?") end)),
+     ?_assertEqual({false, "Go? [y/n] "}, run([],        fun() -> elda_io:confirm("Go?") end)),
+     ?_assertEqual({true,  "Go? [y/n] please answer y or n\nGo? [y/n] "},
+                   run(["maybe\n", "y\n"], fun() -> elda_io:confirm("Go?") end))].
+
+
 %% =================================================
-%% Output capture: run Fun with a fake group leader that collects
-%% everything printed. Returns the output as a string.
+%% Fake terminal: run Fun with a group leader that collects everything
+%% printed (prompts included) and answers input requests from Inputs.
+%% When Inputs runs out, input requests get eof.
 %% =================================================
 
 out(Fun) ->
-    {_Result, Output} = capture(Fun),
+    {_Result, Output} = run([], Fun),
     Output.
 
 silent(Fun) ->
-    {Result, _Output} = capture(Fun),
+    {Result, _Output} = run([], Fun),
     Result.
 
-capture(Fun) ->
+run(Inputs, Fun) ->
     Old = group_leader(),
-    GL = spawn(fun() -> gl_loop([]) end),
+    GL = spawn(fun() -> gl_loop(Inputs, []) end),
     group_leader(GL, self()),
     try
         Result = Fun(),
@@ -48,14 +86,28 @@ capture(Fun) ->
         group_leader(Old, self())
     end.
 
-gl_loop(Acc) ->
+gl_loop(Inputs, Acc) ->
     receive
         {io_request, From, ReplyAs, Req} ->
-            From ! {io_reply, ReplyAs, ok},
-            gl_loop([chars(Req) | Acc]);
+            case get_line_prompt(Req) of
+                {yes, Prompt} ->
+                    {Reply, Rest} = case Inputs of
+                                        [Line | More] -> {Line, More};
+                                        []            -> {eof, []}
+                                    end,
+                    From ! {io_reply, ReplyAs, Reply},
+                    gl_loop(Rest, [Prompt | Acc]);
+                no ->
+                    From ! {io_reply, ReplyAs, ok},
+                    gl_loop(Inputs, [chars(Req) | Acc])
+            end;
         {get, Pid} ->
             Pid ! {output, unicode:characters_to_list(lists:reverse(Acc))}
     end.
+
+get_line_prompt({get_line, _Enc, Prompt}) -> {yes, Prompt};
+get_line_prompt({get_line, Prompt})       -> {yes, Prompt};
+get_line_prompt(_)                        -> no.
 
 chars({put_chars, _Enc, Chars})       -> Chars;
 chars({put_chars, _Enc, M, F, A})     -> apply(M, F, A);

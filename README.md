@@ -52,10 +52,10 @@ pub what_if(X) ->
 
 pub start() ->
     Pid = spawn(real, worker, ["Hello"])
-    io:format("Started worker: ~p~n", [Pid])
+    println("Started worker: ~p~n", [Pid])
 
 worker(Message) ->
-    io:format("Worker received: ~s~n", [Message])
+    println("Worker received: ~s~n", [Message])
 
 pub list_test() ->
    lists:foreach(
