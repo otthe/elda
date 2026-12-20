@@ -263,3 +263,24 @@ macros_test() ->
 unknown_macro_test() ->
     ?assertMatch([{{2, 12}, "unknown macro '?FOO'; only built-in macros are supported"}],
                  err("module m\npub f() -> ?FOO\n")).
+
+
+
+prelude_test() ->
+    Src = "module pre\n"
+          "pub hello() -> inspect(greeting, \"hi\")\n",
+    ?assertMatch({ok, pre, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual("hi", pre:hello()).        % inspect returns its argument
+    
+prelude_own_definition_wins_test() ->
+    Src = "module own\n"
+          "pub hello() -> println(\"hi\")\n"
+          "println(X) -> {mine, X}\n",
+    ?assertMatch({ok, own, _}, elda:compile_string(Src, "inline")),
+    ?assertEqual({mine, "hi"}, own:hello()).
+
+no_prelude_test() ->
+    Src = "module np\n"
+          "pub hello() -> println(\"hi\")\n",
+    ?assertMatch({error, [{_, "function println/1 undefined"}]},
+                 elda:compile_string(Src, "inline", [no_prelude])).

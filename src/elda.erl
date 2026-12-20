@@ -1,6 +1,11 @@
 -module(elda).
 -export([compile/1, compile/2, compile_string/2, compile_string/3]).
 
+%% Functions from the runtime library that every Elda module can call
+%% without a prefix (unless it defines a function with the same name/arity).
+-define(PRELUDE, {elda_io, [{print, 1}, {println, 1}, {println, 2},
+                            {inspect, 1}, {inspect, 2}]}).
+
 %% =================================================
 %% PUBLIC API
 %% =================================================
@@ -38,10 +43,29 @@ compile_string(Src, Path, Opts) ->
     try
         {ok, Tokens, _PubMap} = elda_scan:scan(Src, Path),
         Forms = parse_forms(split_forms(Tokens)),
-        compile_forms(Forms, Path, Opts)
+        compile_forms(add_prelude(Forms, Opts), Path, Opts)
     catch
         error:{elda_error, Pos, Msg} ->
             {error, [{Pos, Msg}]}
+    end.
+
+%% Insert  -import(elda_io, [...]).  right after -module(...).
+%% Functions the module defines itself are left out: Erlang refuses to
+%% compile a module that both imports and defines the same function.
+%% Option no_prelude skips this (for code that must not depend on elda_stdlib).
+add_prelude(Forms, Opts) ->
+    case lists:member(no_prelude, Opts) of
+        true  -> Forms;
+        false ->
+            {Mod, Funs} = ?PRELUDE,
+            Defined = [{N, A} || {function, _, N, A, _} <- Forms],
+            case [FA || FA <- Funs, not lists:member(FA, Defined)] of
+                [] ->
+                    Forms;
+                Imports ->
+                    [ModAttr | Rest] = Forms,
+                    [ModAttr, {attribute, 1, import, {Mod, Imports}} | Rest]
+            end
     end.
 
 %% =================================================
