@@ -7,6 +7,65 @@
 - No macros (for now)
 - Easy-to-read syntax
 
+
+
+hangman.elda
+```elixir
+module hangman
+
+pub start() ->
+    case confirm("Start a new game?")
+        true    -> ask_letter(new_game(readfile("notes/words.txt")))
+        _       -> exit
+    end
+
+readfile(FileName) ->
+    {ok, Bin} = file:read_file(FileName)
+    string:tokens(binary_to_list(Bin), "\n")
+
+new_game(Words) ->
+    Word = unicode:characters_to_list(lists:nth(rand:uniform(length(Words)), Words))
+    {Word, [], 4, lists:duplicate(length(Word), "_")}
+
+validate(Char, {_, GuessedLetters, _, _}=State) when Char >= $a and Char <= $z ->
+    case lists:member(Char, GuessedLetters)
+        true ->
+            println("Letter already guessed")
+            ask_letter(State)
+        false ->
+            Char
+    end
+validate(Char, State) ->
+    println("Invalid letter: (~w).", [Char])
+    ask_letter(State)
+
+ask_letter({Word, GuessedLetters, GuessesLeft, MyGuess}) when Word == MyGuess ->
+    println("You guessed the word: (~s). 
+        It took you: (~p) guesses. You had (~p) tries left.", [Word, length(GuessedLetters), GuessesLeft])
+    start()
+ask_letter({Word, _GuessedLetters, 0, MyGuess}) ->
+    println("You lost the game! Your answer was: (~s) and the correct answer was: (~s)", [MyGuess, Word])
+    start()
+ask_letter({Word, GuessedLetters, GuessesLeft1, MyGuess1}=State) ->
+    Char = validate(hd(string:lowercase(input("Guess a letter: "))), State)
+    MyGuess2 = 
+        [
+            case C == Char
+                true  -> C
+                false -> M
+            end 
+            || {C, M} <- lists:zip(Word, MyGuess1)
+        ]
+    GuessesLeft2 = 
+        case MyGuess1 == MyGuess2
+            true -> GuessesLeft1-1
+            _ -> GuessesLeft1
+        end
+    println("Guess: (~s)", [MyGuess2])
+    println("Guesses left: (~p)", [GuessesLeft2])
+    ask_letter({Word, [Char | GuessedLetters], GuessesLeft2, MyGuess2})
+```
+
 =====
 
 Syntax:
