@@ -272,12 +272,17 @@ prelude_test() ->
     ?assertMatch({ok, pre, _}, elda:compile_string(Src, "inline")),
     ?assertEqual("hi", pre:hello()).        % inspect returns its argument
     
-prelude_own_definition_wins_test() ->
-    Src = "module own\n"
-          "pub hello() -> println(\"hi\")\n"
-          "println(X) -> {mine, X}\n",
-    ?assertMatch({ok, own, _}, elda:compile_string(Src, "inline")),
-    ?assertEqual({mine, "hi"}, own:hello()).
+prelude_redefinition_error_test_() ->
+    Msg = "'print/1' is a built-in Elda function and can't be redefined; "
+          "choose a different name",
+    [?_assertMatch({error, [{{3, 1}, Msg}]},
+                   elda:compile_string("module r\n"
+                                       "pub f() -> ok\n"
+                                       "print(X) -> X\n", "inline")),
+     %% other arities aren't reserved
+     ?_assertMatch({ok, r2, _},
+                   elda:compile_string("module r2\n"
+                                       "pub print(A, B, C) -> {A, B, C}\n", "inline"))].
 
 no_prelude_test() ->
     Src = "module np\n"

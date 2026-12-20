@@ -3,10 +3,9 @@
 
 %% Functions from the runtime library that every Elda module can call
 %% without a prefix (unless it defines a function with the same name/arity).
--define(PRELUDE, {elda_io, [{print, 1}, {println, 1}, {println, 2},
+-define(PRELUDE, {elda_io, [{print, 1}, {print, 2},
                             {inspect, 1}, {inspect, 2},
-                            {input, 1}, {read_int, 1}, {read_number, 1},
-                            {confirm, 1}]}).
+                            {input, 1}]}).
 
 %% =================================================
 %% PUBLIC API
@@ -52,22 +51,12 @@ compile_string(Src, Path, Opts) ->
     end.
 
 %% Insert  -import(elda_io, [...]).  right after -module(...).
-%% Functions the module defines itself are left out: Erlang refuses to
-%% compile a module that both imports and defines the same function.
-%% Option no_prelude skips this (for code that must not depend on elda_stdlib).
 add_prelude(Forms, Opts) ->
     case lists:member(no_prelude, Opts) of
         true  -> Forms;
         false ->
-            {Mod, Funs} = ?PRELUDE,
-            Defined = [{N, A} || {function, _, N, A, _} <- Forms],
-            case [FA || FA <- Funs, not lists:member(FA, Defined)] of
-                [] ->
-                    Forms;
-                Imports ->
-                    [ModAttr | Rest] = Forms,
-                    [ModAttr, {attribute, 1, import, {Mod, Imports}} | Rest]
-            end
+            [ModAttr | Rest] = Forms,
+            [ModAttr, {attribute, 1, import, ?PRELUDE} | Rest]
     end.
 
 %% =================================================
@@ -192,5 +181,8 @@ humanize("syntax error before: ';'") ->
     "unexpected new clause here; check the line above for a missing operator or an unclosed bracket";
 humanize("syntax error before: ','") ->
     "unexpected new line here; check the line above for a missing operator or an unclosed bracket";
+humanize("defining imported function " ++ FA) ->
+    "'" ++ FA ++ "' is a built-in Elda function and can't be redefined; "
+    "choose a different name";
 humanize(Msg) ->
     Msg.
