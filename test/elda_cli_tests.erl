@@ -53,11 +53,11 @@ repl_private_functions_test_() ->
           ?_assertEqual([{double, 1}], proplists:get_value(elda_pub, rp:module_info(attributes))),
           %% a qualified call to a private function works, with a note
           ?_assertEqual({{8, B}, "(note: rp:sum/2 is private, so this call only works in "
-                                 "the REPL. Add 'pub' to call it from other modules.)\n"},
+                                 "the shell. Add 'pub' to call it from other modules.)\n"},
                         output(fun() -> elda_repl:eval("rp:sum(4, 4)\n", B) end)),
           %% ... mentioned once per input
           ?_assertEqual({{[2, 4], B}, "(note: rp:sum/2 is private, so this call only works in "
-                                      "the REPL. Add 'pub' to call it from other modules.)\n"},
+                                      "the shell. Add 'pub' to call it from other modules.)\n"},
                         output(fun() -> elda_repl:eval("[rp:sum(1, 1), rp:sum(2, 2)]\n", B) end)),
           %% public functions: no note
           ?_assertEqual({{8, B}, ""}, output(fun() -> elda_repl:eval("rp:double(4)\n", B) end)),

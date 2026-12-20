@@ -8,7 +8,7 @@
 %%   elda build             compile the project
 %%   elda run [args]        build, then call main()
 %%   elda run <file.elda>   run a single file, no project needed
-%%   elda repl              interactive shell, reloads files on save
+%%   elda shell             interactive shell, reloads files on save
 %%   elda test              build, then run the tests in test/
 %%   elda eject             write rebar3 files, to continue with rebar3
 %%   elda version | help
@@ -28,7 +28,7 @@ dispatch(["run", File | Args]) ->
         _       -> in_project(fun(P) -> elda_runner:run_project(P, [File | Args]) end)
     end;
 dispatch(["run"])                 -> in_project(fun(P) -> elda_runner:run_project(P, []) end);
-dispatch(["repl"]) ->
+dispatch([Shell]) when Shell =:= "shell"; Shell =:= "repl" ->
     case elda_project:find() of
         {ok, P}           -> elda_repl:start(P);
         {error, no_project} -> elda_repl:start(none);
@@ -86,7 +86,7 @@ help() ->
       "In a project folder (one with elda.toml):\n"
       "  elda build             compile the project\n"
       "  elda run [args]        build, then call main() of the main module\n"
-      "  elda repl              start a shell; changed files reload on save\n"
+      "  elda shell             start a shell; changed files reload on save\n"
       "  elda test              build, then run the tests in test/\n"
       "  elda eject             add rebar3 files, to continue with rebar3\n"
       "\n"

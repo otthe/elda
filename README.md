@@ -145,7 +145,7 @@ elda new my_app
 cd my_app
 elda run          # build, then call main() in src/my_app.elda
 elda test         # run the tests in test/
-elda repl         # interactive shell; files reload when you save them
+elda shell        # interactive shell; files reload when you save them
 ```
 
 | Command | Does |
@@ -155,7 +155,7 @@ elda repl         # interactive shell; files reload when you save them
 | `elda run <file.elda> [args]` | run a single file |
 | `elda build` | compile changed files into `_build/` |
 | `elda test` | run every `pub` function ending in `_test` in `test/*_tests.elda` |
-| `elda repl` | interactive shell; in a project, saved files are recompiled and reloaded while it runs |
+| `elda shell` | interactive shell; in a project, saved files are recompiled and reloaded while it runs |
 | `elda eject` | add `rebar.config` and an `.app.src`, to continue with rebar3 |
 
 Errors point to the exact place in the source:
@@ -176,10 +176,10 @@ pub greeting_test() ->
     elda_test:equal("Hello, Ada!", my_app:greeting("Ada"))
 ```
 
-**In the REPL**, call your modules as usual, even their private functions:
-`elda repl` builds a separate copy of the project where everything is
+**In the shell**, call your modules as usual, even their private functions:
+`elda shell` builds a separate copy of the project where everything is
 exported, so you can try out a helper without making it `pub`. A note
-reminds you that such a call only works in the REPL. `:m my_app` makes a
+reminds you that such a call only works in the shell. `:m my_app` makes a
 module current, so its functions can be called without the prefix:
 
 ```
@@ -188,8 +188,8 @@ my_app> greeting("Ada")
 "Hello, Ada!"
 ```
 
-The shell has no line editing of its own. For arrow keys and history, run
-it through `rlwrap`: `rlwrap elda repl`.
+Arrow keys, history and the usual editing keys work on Erlang/OTP 26 and
+newer. On older versions, run it through `rlwrap` for that: `rlwrap elda shell`.
 
 **For larger projects** with dependencies or releases, use rebar3 with the
 [rebar3_elda](https://github.com/otthe/rebar3_elda) plugin. `elda eject`

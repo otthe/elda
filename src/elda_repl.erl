@@ -1,7 +1,7 @@
 -module(elda_repl).
--export([start/1, eval/2, eval/3]).
+-export([start/1, interactive/1, eval/2, eval/3]).
 
-%% `elda repl`: an interactive Elda shell.
+%% `elda shell`: an interactive Elda shell (a REPL).
 %%
 %% Inside a project, the project is built and loaded first, and src/ is
 %% watched: when a file is saved it is recompiled and reloaded into the
@@ -26,7 +26,40 @@
 -define(POLL_MS, 500).           % how often the watcher checks for changes
 -define(REPL_DIR, "_build/repl").
 
+%% In a terminal on OTP 26 or newer, the shell runs inside Erlang's line
+%% editor (shell:start_interactive/1), so arrow keys, history and the usual
+%% editing keys work. Otherwise (input from a pipe, older OTP) it reads plain
+%% lines. Returns the exit status.
 start(Project) ->
+    case terminal() andalso start_line_editor(Project) of
+        true ->
+            receive after infinity -> ok end;    % the shell process halts the VM
+        false ->
+            run(Project)
+    end.
+
+terminal() ->
+    proplists:get_value(terminal, io:getopts(standard_io), false) =:= true.
+
+start_line_editor(Project) ->
+    try shell:start_interactive({?MODULE, interactive, [Project]}) of
+        ok -> true;
+        _  -> false
+    catch
+        error:undef -> false                     % OTP 25 and older
+    end.
+
+%% Called by shell:start_interactive/1: start the shell in a process whose
+%% standard I/O is the line editor, and stop the VM when it ends.
+interactive(Project) ->
+    spawn(fun() ->
+                  %% line_history must be passed explicitly: setting other
+                  %% options without it turns the history off.
+                  ok = io:setopts([{encoding, unicode}, {line_history, true}]),
+                  erlang:halt(run(Project))
+          end).
+
+run(Project) ->
     case Project of
         none -> ok;
         _    -> load_project(Project)
@@ -242,7 +275,7 @@ note_if_private(Mod, Name, Arity) ->
                 false ->
                     put(elda_repl_noted, [{Mod, Name, Arity} | Noted]),
                     io:format("(note: ~ts:~ts/~p is private, so this call only works in the "
-                              "REPL. Add 'pub' to call it from other modules.)~n",
+                              "shell. Add 'pub' to call it from other modules.)~n",
                               [Mod, Name, Arity])
             end
     end.
@@ -277,7 +310,7 @@ help() ->
       "Type an Elda expression and press Enter, e.g.  X = 21 * 2\n"
       "Input continues on the next line until brackets and blocks are closed.\n"
       "In a project, call your modules as usual: my_app:greeting(\"Ada\")\n"
-      "Private functions can be called too, but only here in the REPL.\n"
+      "Private functions can be called too, but only here in the shell.\n"
       "Files in src/ are recompiled and reloaded when you save them.\n"
       "\n"
       "Commands:\n"
