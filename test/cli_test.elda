@@ -1,0 +1,4 @@
+module cli_test
+
+test() ->
+    "hello from elda!"
