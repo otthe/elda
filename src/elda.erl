@@ -1,5 +1,6 @@
 -module(elda).
--export([compile/1, compile/2, compile_string/2, compile_string/3, format_diagnostics/3]).
+-export([compile/1, compile/2, compile_string/2, compile_string/3, format_diagnostics/3,
+         parse_tokens/1]).
 
 %% Functions from the runtime library that every Elda module can call
 %% without a prefix (unless it defines a function with the same name/arity).
@@ -23,6 +24,14 @@ compile(Path) ->
 %%   {outdir, Dir}  - also write Module.beam into Dir
 %%   no_load        - don't load the module into the running VM
 %%                    (used by the rebar3 plugin)
+%%   {default_module, Name}
+%%                  - script mode: a file without a 'module' line becomes
+%%                    module Name, and main/0 and main/1 are exported even
+%%                    without 'pub' (used by 'elda run file.elda')
+%%   no_prelude     - don't import the built-in functions
+%%   export_all     - export every function (used by 'elda repl', so private
+%%                    functions can be tried out). The functions that are
+%%                    really public are recorded in the elda_pub attribute.
 compile(Path, Opts) ->
     Result = case file:read_file(Path) of
                  {ok, Bin} ->
@@ -42,12 +51,55 @@ compile_string(Src, Path) ->
 
 compile_string(Src, Path, Opts) ->
     try
-        {ok, Tokens, _PubMap} = elda_scan:scan(Src, Path),
-        Forms = parse_forms(split_forms(Tokens)),
-        compile_forms(add_prelude(Forms, Opts), Path, Opts)
+        {ok, Tokens, _PubMap} = elda_scan:scan(Src, Path, Opts),
+        Forms0 = parse_tokens(Tokens),
+        Forms = add_pub_list(add_file(add_script_exports(add_prelude(Forms0, Opts), Opts), Path),
+                             Opts),
+        compile_forms(Forms, Path, Opts)
     catch
         error:{elda_error, Pos, Msg} ->
-            {error, [{Pos, Msg}]}
+            {error, [{Pos, Msg}]};
+        Class:Reason:Stack ->
+            {error, [{none, lists:flatten(io_lib:format(
+                "internal compiler error, please report it: ~p:~p~n~p",
+                [Class, Reason, Stack]))}]}
+    end.
+
+%% Tokens from elda_scan:scan -> Erlang abstract forms. Also used by the REPL.
+parse_tokens(Tokens) ->
+    parse_forms(split_forms(Tokens)).
+
+%% -file("src/x.elda", 1). right after -module, so runtime stack traces
+%% point at the .elda file.
+add_file([ModAttr | Rest], Path) ->
+    [ModAttr, {attribute, 1, file, {Path, 1}} | Rest].
+
+%% With export_all, remember which functions are really public, so the REPL
+%% can point out calls to private ones:  -elda_pub([{F, A}, ...]).
+add_pub_list(Forms, Opts) ->
+    case lists:member(export_all, Opts) of
+        false -> Forms;
+        true ->
+            Pub = lists:append([Es || {attribute, _, export, Es} <- Forms]),
+            [ModAttr | Rest] = Forms,
+            [ModAttr, {attribute, 1, elda_pub, Pub} | Rest]
+    end.
+
+%% Script mode: export main/0 and main/1 if the file defines them,
+%% so a script doesn't need 'pub'.
+add_script_exports(Forms, Opts) ->
+    case proplists:is_defined(default_module, Opts) of
+        false -> Forms;
+        true ->
+            Defined  = [{N, A} || {function, _, N, A, _} <- Forms],
+            Exported = lists:append([Es || {attribute, _, export, Es} <- Forms]),
+            case [FA || FA <- [{main, 0}, {main, 1}],
+                        lists:member(FA, Defined), not lists:member(FA, Exported)] of
+                [] -> Forms;
+                Mains ->
+                    [ModAttr | Rest] = Forms,
+                    [ModAttr, {attribute, 1, export, Mains} | Rest]
+            end
     end.
 
 %% Insert  -import(elda_io, [...]).  right after -module(...).
@@ -91,8 +143,12 @@ parse_form(Toks) ->
 %% =================================================
 
 compile_forms(Forms, Path, Opts) ->
+    ExportAll = case lists:member(export_all, Opts) of
+                    true  -> [export_all, nowarn_export_all];
+                    false -> []
+                end,
     case compile:forms(Forms, [debug_info, return_errors, return_warnings,
-                               {source, Path}]) of
+                               {source, Path} | ExportAll]) of
         {ok, Mod, Bin, Warnings} ->
             ok = maybe_write_beam(Mod, Bin, Opts),
             ok = maybe_load(Mod, Bin, Path, Opts),

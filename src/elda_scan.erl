@@ -1,5 +1,5 @@
 -module(elda_scan).
--export([scan/1, scan/2]).
+-export([scan/1, scan/2, scan/3, needs_more/1]).
 
 -define(BUILTIN_MACROS, ["MODULE", "MODULE_STRING", "FILE", "LINE",
                          "FUNCTION_NAME", "FUNCTION_ARITY", "MACHINE", "OTP_RELEASE"]).
@@ -33,7 +33,12 @@
 
 scan(Raw) -> scan(Raw, "").
 
-scan(Raw, File) ->
+scan(Raw, File) -> scan(Raw, File, []).
+
+%% Opts:
+%%   {default_module, Name} - script mode: a file without a 'module' line
+%%                            becomes module Name (used by 'elda run file.elda')
+scan(Raw, File, Opts) ->
     Src = strip_comments(Raw),
     Tokens0 = case erl_scan:string(Src, {1,1}) of
                   {ok, Toks, _EndLoc} -> Toks;
@@ -41,7 +46,7 @@ scan(Raw, File) ->
                       error({elda_error, Pos, lists:flatten(Mod:format_error(Desc))})
               end,
     Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),
-    {ModToks, Tokens2} = build_module(Tokens1),
+    {ModToks, Tokens2} = build_module(Tokens1, Opts),
     {atom, _, ModName} = lists:nth(4, ModToks),          % -module ( NAME ) .
     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
     Tokens4 = layout(Tokens3),
@@ -212,12 +217,21 @@ depth_change(_, _) -> 0.
 %%   module name
 %%   behaviour gen_server      (zero or more, 'behavior' also accepted)
 %% =================================================
-build_module([{atom, Pos, module}, {atom, Pos2, ModName} | T]) ->
+build_module([{atom, Pos, module}, {atom, Pos2, ModName} | T], _Opts) ->
     Mod = [{'-',Pos}, {atom,Pos,module}, {'(',Pos2}, {atom,Pos2,ModName}, {')',Pos2}, {dot,Pos2}],
     {Behs, T2} = take_behaviours(T, []),
     {Mod ++ Behs, T2};
-build_module(_) ->
-    error({elda_error, {1, 1}, "file must start with 'module name'"}).
+build_module(Tokens, Opts) ->
+    case proplists:get_value(default_module, Opts) of
+        undefined ->
+            error({elda_error, {1, 1}, "file must start with 'module name'"});
+        ModName ->
+            %% Script mode: behave as if the file started with 'module ModName'.
+            P = {1, 1},
+            Mod = [{'-',P}, {atom,P,module}, {'(',P}, {atom,P,ModName}, {')',P}, {dot,P}],
+            {Behs, T2} = take_behaviours(Tokens, []),
+            {Mod ++ Behs, T2}
+    end.
 
 take_behaviours([{atom, P, B}, {atom, P2, Name} | T], Acc)
   when (B =:= behaviour orelse B =:= behavior),
@@ -465,3 +479,28 @@ macro_value('_MACHINE', P, _, _)                    -> {atom, P, 'BEAM'};
 macro_value('_OTP_RELEASE', P, _, _)                ->
     {integer, P, list_to_integer(erlang:system_info(otp_release))};
 macro_value(_, _, _, _)                             -> none.
+%% =================================================
+%% FOR THE SHELL: is the input unfinished?
+%% True when a bracket or block is still open, the last line ends with an
+%% operator, or a string is open. Used by 'elda repl' to keep reading lines.
+%% =================================================
+needs_more(Src) ->
+    try erl_scan:string(strip_comments(Src), {1, 1}) of
+        {ok, [], _} ->
+            false;
+        {ok, Toks, _} ->
+            open_depth(Toks, 0) > 0 orelse prev_continues(lists:last(Toks));
+        {error, {_, erl_scan, Desc}, _} ->
+            %% An unterminated string or quoted atom means "keep reading".
+            %% The error term differs between OTP versions, but the message
+            %% always starts with "unterminated".
+            Msg = lists:flatten(erl_scan:format_error(Desc)),
+            string:prefix(Msg, "unterminated") =/= nomatch;
+        {error, _, _} ->
+            false                                % let the evaluator report it
+    catch
+        error:{elda_error, _, _} -> false        % e.g. unknown macro
+    end.
+
+open_depth([], D) -> D;
+open_depth([T | Rest], D) -> open_depth(Rest, D + depth_change(T, Rest)).
