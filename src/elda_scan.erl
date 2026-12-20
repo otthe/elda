@@ -321,6 +321,10 @@ layout_lines([Line | Rest], Prev, Stack, Fun, Acc) ->
     Acc2 = lists:reverse(Line, Sep ++ Acc),        % Acc is reversed: Sep goes before Line
     layout_lines(Rest, lists:last(Line), update_stack(Line, Stack), Fun2, Acc2).
 
+
+adjacent_strings({string, _, _}, {string, _, _}) -> true;
+adjacent_strings(_, _) -> false.
+
 %% Decide what goes between the previous line and Line.
 %% Rest = the lines after Line, used to look ahead over multi-line headers/guards.
 separator(Prev, [Next | _] = Line, Rest, Stack, Fun) ->
@@ -331,12 +335,13 @@ separator(Prev, [Next | _] = Line, Rest, Stack, Fun) ->
              end,
     Fun2 = case Header of {ok, Name} -> Name; none -> Fun end,
     Sep = case Stack of
-              %[bracket | _] -> [];
             [bracket | _] ->
-                  case prev_continues(Prev) orelse next_continues(Next) of
-                      true  -> [];
-                      false -> [{',', P}]           % new line inside brackets = next item
-                  end;
+                case prev_continues(Prev) orelse next_continues(Next)
+                    orelse adjacent_strings(Prev, Next) of
+                    true  -> [];
+                    false -> error({elda_error, element(2, Prev),
+                                    "missing ',' between items"})
+                end;
               _ ->
                   Continues = prev_continues(Prev) orelse next_continues(Next),
                   if

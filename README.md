@@ -59,7 +59,7 @@ worker(Message) ->
 
 pub list_test() ->
    lists:foreach(
-        fun(X) -> io:format("~w~n",[X]) end
+        fun(X) -> io:format("~w~n",[X]) end,
         [1,2,3,4])
 
 ```

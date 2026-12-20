@@ -202,27 +202,25 @@ multiline_args_test() ->
     Src = "module mla\n"
           "pub sum_list() ->\n"
           "    lists:foldl(\n"
-          "        fun(X, Acc) -> X + Acc end\n"
-          "        0\n"
+          "        fun(X, Acc) ->\n"
+          "            Y = X * 2\n"
+          "            Y + Acc\n"
+          "        end,\n"
+          "        0,\n"
           "        [1, 2, 3])\n"
-          "pub items() ->\n"
-          "    [\n"
-          "        a\n"
-          "        b\n"
-          "        c\n"
-          "    ]\n"
-          "pub spec() ->\n"
-          "    #{id => x\n"
-          "      start => {m, f, []}}\n"
-          "pub mixed() ->\n"
-          "    [1,\n"
-          "     2\n"
-          "     3]\n",
+          "pub msg() ->\n"
+          "    lists:flatten(io_lib:format(\"a \"\n"
+          "                                \"b\", []))\n",
     ?assertMatch({ok, mla, _}, elda:compile_string(Src, "inline")),
-    ?assertEqual(6, mla:sum_list()),
-    ?assertEqual([a, b, c], mla:items()),
-    ?assertEqual(#{id => x, start => {m, f, []}}, mla:spec()),
-    ?assertEqual([1, 2, 3], mla:mixed()).
+    ?assertEqual(12, mla:sum_list()),
+    ?assertEqual("a b", mla:msg()).
+
+missing_comma_test_() ->
+    Msg = "missing ',' between items",
+    [?_assertMatch([{{3, 31}, Msg}],
+                   err("module m\npub f() ->\n    lists:foreach(fun(X) -> X end\n        [1])\n")),
+     ?_assertMatch([{{4, 9}, Msg}],
+                   err("module m\npub f() ->\n    [\n        a\n        b\n    ]\n"))].
 
 
 %% new comparisons
