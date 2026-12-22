@@ -192,10 +192,6 @@ report(Path, {ok, _Mod, Warnings}) ->
 report(Path, {error, Errors}) ->
     print(Path, "error", Errors).
 
-% print(Path, Kind, Items) ->
-%     [io:format("~ts:~s ~s: ~ts~n", [Path, fmt_pos(Pos), Kind, Msg]) || {Pos, Msg} <- Items],
-%     ok.
-
 print(Path, Kind, Items) ->
     io:put_chars(format_diagnostics(Path, Kind, Items)).
 

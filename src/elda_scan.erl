@@ -53,15 +53,6 @@ scan(Raw, File, Opts) ->
     Tokens5 = expand_macros(Tokens4, #{module => ModName, file => File}),
     {ok, ModToks ++ ExportToks ++ Tokens5, PubMap}.
 
-% scan(Raw) ->
-%     Src = strip_comments(Raw),
-%     {ok, Tokens0, _EndLoc} = erl_scan:string(Src, {1,1}),
-%     Tokens1 = reject_records(reject_guard_punct(insert_of(rename_keywords(Tokens0)))),   % rename FIRST, then insert 'of'
-%     {ModToks, Tokens2} = build_module(Tokens1),
-%     {ExportToks, Tokens3, PubMap} = build_exports(Tokens2),
-%     Tokens4 = layout(Tokens3),                       % insert , ; . at line breaks
-%     {ok, ModToks ++ ExportToks ++ Tokens4, PubMap}.
-
 %% =================================================
 %% STRIP COMMENTS OUT BEFORE TOKENIZING
 %% =================================================
