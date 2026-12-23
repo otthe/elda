@@ -18,21 +18,19 @@ module shapes
 pub area({circle, R}) -> 3.14159 * R * R
 area({rect, W, H}) -> W * H
 
-# 'and' instead of ',' in guards, '%' for remainder, no 'of' after case
-pub parity(N) when is_integer(N) and N >= 0 ->
-    case N % 2
-        0 -> even
-        _ -> odd
-    end
-
 pub describe(Shape) ->
     A = area(Shape)
-    Size = case A <= 10
+    Label = label(A)
+    print("~p has area ~p (~p)", [Shape, A, Label])
+    {?MODULE, Label}
+
+# No 'pub', so label/1 is private to this module
+# 'and' instead of ',' in guards, no 'of' after case
+label(A) when is_number(A) and A >= 0 ->
+    case A <= 10
         true -> small
         false -> large
     end
-    print("~p has area ~p (~p)", [Shape, A, Size])
-    {?MODULE, Size}
 ```
 
 See the [language guide](https://otthe.github.io/elda/guide.html) for the
